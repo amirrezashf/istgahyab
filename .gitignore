@@ -1,3 +1,7 @@
-other/lighthouse/
-other/test-results/
-other/coordinate-quality/
+node_modules/
+.DS_Store
+.lighthouseci/
+other/*
+!other/data-sources/
+!other/data-sources/**
+PROJECT_*.md

@@ -29,6 +29,6 @@ with the exact upstream revision and checksum recorded in
 `data/mashhad-data-provenance.json`.
 
 The source data is licensed under the [Open Database License 1.0 (ODbL-1.0)](https://opendatacommons.org/licenses/odbl/1.0/).
-Istgahyab preserves this notice, keeps the source-marked unavailable stations
-visible for network completeness, and excludes them from routing until the data
-source marks them available.
+Istgahyab preserves this notice. Source availability flags are not treated as
+real-time service status or routing restrictions. Routing uses the normalized
+network connections. See the provenance file for transformations.
