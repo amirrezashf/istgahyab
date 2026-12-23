@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "network": "mashhad",
+  "stationCount": 41,
+  "source": {
+    "applicationRepository": "https://github.com/mashhadmetro/mashhad-metro",
+    "dataRepository": "https://github.com/shahriaarrr/mashhad-metro-data",
+    "dataPath": "data/stations.json",
+    "revision": "fc3e02c29e19ad815d63039936aa554088aac4e0",
+    "retrievedAt": "2026-12-13T20:23:05.056Z",
+    "sha256": "3f1c3d2c244dd9a9d32d26584aa5973d29e8971a24db39e763759b403a3dec95",
+    "license": "ODbL-1.0"
+  },
+  "transformations": {
+    "graph": "Valid relations are made bidirectional for routing.",
+    "legacyAliases": "The former Taleghani identifier resolves to Shahid Shooshtari for saved routes and shared links.",
+    "availability": "Source availability flags are retained only in the source snapshot and are not used as live-service or route-planning restrictions."
+  },
+  "limitations": [
+    "This network snapshot does not establish real-time service status.",
+    "Train schedules are not provided by this source and are not inferred."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "network": "tehran",
+  "stationCount": 150,
+  "source": {
+    "repository": "https://github.com/mostafa-kheibary/tehran-metro-data",
+    "dataPath": "data/stations.json",
+    "revision": "28090ddc1f93e1ff381187d53fa837fe49996d34",
+    "retrievedAt": "2026-10-31T08:20:53.319Z",
+    "sha256": "3d6fd11ac21440e877dde7bafb7f98b9086453e301d8c7ef04db9f54ea1ed750",
+    "license": "ODbL-1.0"
+  },
+  "transformations": {
+    "coordinates": "Published source coordinates are preserved as numbers.",
+    "graph": "Self references and unknown relations are removed; valid relations are made bidirectional for routing.",
+    "availability": "The published Kouhsar availability flag is locally corrected during build because the station is in service; the upstream source snapshot remains unchanged."
+  },
+  "limitations": [
+    "This network snapshot does not establish real-time service status.",
+    "Train schedules are maintained independently and have separate provenance."
+  ]
+}

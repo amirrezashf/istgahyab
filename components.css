@@ -1,0 +1,557 @@
+/* Shared component layer: this file is loaded after the legacy visual layers. */
+:root {
+  --component-radius: 12px;
+  --component-radius-small: 8px;
+  --component-space: 16px;
+  --component-space-tight: 10px;
+  --component-border: color-mix(in srgb, var(--navy) 10%, transparent);
+  --component-shadow: 0 10px 26px rgb(12 40 64 / 7%);
+  --component-shadow-hover: 0 16px 32px rgb(12 40 64 / 13%);
+  /* Keep duration and easing separate so every shorthand remains valid. */
+  --component-motion-fast: 180ms;
+  --component-motion: 320ms;
+  --component-motion-slow: 440ms;
+  --component-ease: cubic-bezier(.22, .8, .24, 1);
+  --component-ease-emphasized: cubic-bezier(.16, 1, .3, 1);
+  --component-focus-ring: #0c68ad;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 200;
+  padding: 10px 14px;
+  color: #fff;
+  background: var(--navy);
+  border-radius: var(--component-radius-small);
+  transform: translateY(-180%);
+  transition: transform var(--component-motion) var(--component-ease);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.sheet-list > [role="listitem"] { min-width: 0; }
+
+:where(button, a[href], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 3px solid var(--component-focus-ring);
+  outline-offset: 3px;
+}
+
+/* Surface components share one radius, spacing rhythm, and quiet elevation. */
+:is(.card, .route-card, .settings-card, .more-card, .map-card, .line-route-card,
+  .station-card, .station-line-group, .station-detail-layout, .detail-section-card,
+  .route-history-card, .route-share-card, .schedule-card) {
+  border: 0;
+  border-radius: var(--component-radius);
+  box-shadow: var(--component-shadow);
+}
+
+:is(.more-section, .detail-section-card, .settings-card, .route-history-card, .schedule-card) {
+  padding: var(--component-space);
+  background: var(--surface-strong);
+}
+
+.more-section + .more-section,
+.detail-section-card + .detail-section-card { margin-block-start: var(--component-space); }
+
+.settings-row {
+  min-height: 64px;
+  padding-block: 13px;
+  border: 0;
+  border-block-end: 1px solid var(--component-border);
+}
+.settings-row:last-child { border-block-end: 0; }
+
+/* Inputs keep a deliberate border while focus uses a soft shadow, not an outline. */
+:is(.search-box, .search-box.search-box-rich, .station-line-search-box) {
+  border: 1px solid color-mix(in srgb, var(--navy) 18%, var(--surface-border));
+  border-radius: var(--component-radius-small);
+  background: var(--surface-strong);
+  box-shadow: none;
+}
+:is(.search-box, .search-box.search-box-rich, .station-line-search-box):focus-within {
+  border-color: color-mix(in srgb, var(--accent-strong) 65%, var(--surface-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 13%, transparent);
+}
+:is(input, textarea, select):focus { outline: none; }
+:is(input, textarea, select):focus-visible { outline: none; }
+
+/* All controls use the same geometry; their colour still communicates intent. */
+:is(.primary-button, .secondary-button, .small-button, .toggle-button, .route-picker,
+  .route-geo-button, .sheet-line-filter-button, .detail-map-link, .extra-map-link-button) {
+  border-radius: var(--component-radius-small);
+}
+.primary-button { border: 0; box-shadow: 0 7px 16px color-mix(in srgb, var(--accent-strong) 20%, transparent); }
+.secondary-button,
+.small-button,
+.toggle-button { border: 0; box-shadow: inset 0 0 0 1px var(--component-border); }
+.route-picker-row,
+.sheet-item,
+.line-option,
+.station-card { border-radius: var(--component-radius); }
+
+/* More uses one icon colour and one action treatment across every section. */
+.more-section-icon {
+  color: #16834d !important;
+  background: #e8f5ec !important;
+  border: 0 !important;
+  border-radius: var(--component-radius-small);
+}
+.extra-map-link {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--component-space-tight);
+  padding: 11px 12px;
+  border: 0;
+  border-radius: var(--component-radius-small);
+  background: color-mix(in srgb, var(--navy-soft) 42%, var(--surface-strong));
+  box-shadow: inset 0 0 0 1px var(--component-border);
+}
+.extra-map-link-copy { min-width: 0; display: grid; gap: 3px; }
+.extra-map-link-copy strong { color: var(--text); }
+.extra-map-link-copy .meta-text { color: var(--muted); }
+.extra-map-link-button {
+  min-height: 34px;
+  padding-inline: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  color: #fff;
+  background: var(--navy);
+  font-size: .67rem;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+/* Page loading uses the same surface vocabulary as the rest of the interface. */
+.page-loader-brand,
+.page-loader-brand.page-loader-inline {
+  min-height: 224px;
+  border-radius: var(--component-radius);
+  background:
+    radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--accent-soft) 88%, transparent), transparent 35%),
+    var(--surface-strong);
+  box-shadow: var(--component-shadow);
+}
+.page-loader-brand .brand-loader-copy { text-align: center; }
+.page-loader-brand .brand-loader-track { margin-block-start: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.card, .route-card, .station-card, .line-option, .sheet-item, .route-picker-row,
+    .route-submit, .journey-boarded-button, .header-nav-item, .nav-item, .settings-row,
+    .extra-map-link, .small-button, .primary-button, .secondary-button, .detail-map-link) {
+    transition:
+      transform var(--component-motion) var(--component-ease),
+      box-shadow var(--component-motion) var(--component-ease),
+      background-color var(--component-motion) var(--component-ease),
+      border-color 220ms ease,
+      color 220ms ease,
+      opacity 220ms ease;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.station-card, .line-option, .sheet-item, .route-picker-row, .extra-map-link, .detail-map-link):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--component-shadow-hover);
+  }
+  .extra-map-link:hover .extra-map-link-button { background: var(--accent-strong); }
+}
+
+:root[data-theme="dark"] {
+  --component-border: #294c64;
+  --component-shadow: 0 10px 26px rgb(0 0 0 / 18%);
+  --component-shadow-hover: 0 16px 32px rgb(0 0 0 / 27%);
+  --component-focus-ring: #ffd166;
+}
+
+/* The document owns scrolling; this prevents scroll chaining and elastic space
+   beyond the first or last page section on touch devices and desktop browsers. */
+html {
+  min-height: 100%;
+  overflow-x: clip;
+  overscroll-behavior: none;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: clip;
+  overscroll-behavior: none;
+}
+
+body.has-modal-open {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.app-shell {
+  min-height: 100dvh;
+}
+
+/* Keep application chrome independent from document-length and page content. */
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 80;
+  isolation: isolate;
+}
+
+/* Keep the route context visible while a dialog is open, without allowing the
+   underlying header controls to compete with the active modal. */
+body.has-modal-open .topbar {
+  pointer-events: none;
+}
+
+/* Onboarding is rendered in the main view, not as a separate page. The header
+   remains present so opening either picker never removes application chrome. */
+body.city-picker-open .topbar {
+  display: grid !important;
+  pointer-events: auto;
+}
+
+/* Only theme selection remains available before a city is selected. */
+body.city-picker-open .topbar :is(.brand-block, .header-nav, .active-city-label, #installButton, #backButton) {
+  pointer-events: none;
+}
+
+body.city-picker-open #themeButton {
+  pointer-events: auto;
+}
+
+body.city-picker-open .active-city-label:empty,
+body.city-picker-open .header-route-summary:empty {
+  display: none;
+}
+
+body.city-picker-open .page-frame {
+  min-height: calc(100dvh - 78px);
+}
+
+@media (min-width: 921px) {
+  .bottom-nav,
+  .bottom-nav.is-compact { display: none !important; }
+  .app-shell { padding-bottom: 0; }
+  .app-footer { padding-bottom: 28px; }
+}
+
+@media (max-width: 920px) {
+  .bottom-nav,
+  .bottom-nav.is-compact {
+    position: fixed !important;
+    inset: auto 0 0;
+    z-index: 35;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .app-shell {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+
+  body.city-picker-open .page-frame {
+    min-height: calc(100dvh - 76px - env(safe-area-inset-top));
+  }
+}
+
+/* One spacing rhythm prevents panels and their actions from visually touching. */
+.view-root {
+  gap: clamp(20px, 2.4vw, 30px);
+}
+
+:is(.route-planner-card, .journey-card, .route-share-card, .settings-card, .more-section,
+  .detail-section-card, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel,
+  .route-choice-panel, .sheet-panel, .station-detail-layout, .line-route-card, .map-card) {
+  row-gap: var(--component-space-tight);
+}
+
+:is(.route-pickers, .route-planner-actions, .route-share-actions, .detail-map-links,
+  .detail-map-links-standalone, .station-quick-actions, .detail-actions-grid, .facility-grid,
+  .places-grid, .line-selector-grid, .sheet-line-filter-row, .official-contact-list,
+  .detail-station-save-actions, .saved-station-manager-list, .route-history-list) {
+  gap: max(8px, var(--component-space-tight));
+}
+
+:is(.section-header, .route-planner-top, .journey-header, .route-share-head,
+  .station-quick-meta, .route-choice-head, .install-guide-head, .release-notes-head) {
+  margin-block-end: 4px;
+}
+
+@media (max-width: 759px) {
+  .view-root { gap: 22px; }
+  :is(.route-pickers, .route-planner-actions, .route-share-actions, .detail-map-links,
+    .detail-map-links-standalone, .station-quick-actions, .detail-actions-grid, .facility-grid,
+    .places-grid, .line-selector-grid, .sheet-line-filter-row, .official-contact-list,
+    .detail-station-save-actions, .saved-station-manager-list, .route-history-list) { gap: 9px; }
+}
+
+/* Dialog visibility has a single lifecycle. JavaScript delays the final
+   display:none state until this exit transition is complete. */
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal) {
+  opacity: 1;
+  transition: opacity var(--component-motion) cubic-bezier(.22, .8, .24, 1);
+}
+
+/* Legacy one-shot keyframes keep their final opacity value and would otherwise
+   override the shared closing transition. */
+:is(.install-guide-modal, .release-notes-modal, .install-guide-modal-panel, .release-notes-panel) {
+  animation: none;
+}
+
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-opening,
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:is(.sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel) {
+  will-change: auto;
+  transition: transform var(--component-motion-slow) var(--component-ease-emphasized), opacity var(--component-motion-fast) var(--component-ease);
+}
+
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal):not(.is-hidden)
+  :is(.sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel),
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-opening
+  :is(.sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel),
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-closing
+  :is(.sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel) {
+  will-change: transform, opacity;
+}
+
+.sheet.is-opening .sheet-panel { transform: translate3d(0, 7%, 0); }
+.sheet.is-closing .sheet-panel { transform: translate3d(0, 8%, 0); }
+
+:is(.route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-opening
+  :is(.route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel) {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(.975);
+}
+
+:is(.route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-closing
+  :is(.route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel) {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(.985);
+}
+
+:is(.sheet-backdrop, .station-quick-backdrop) {
+  transition: opacity var(--component-motion) ease, backdrop-filter var(--component-motion) ease;
+}
+
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-opening
+  :is(.sheet-backdrop, .station-quick-backdrop),
+:is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal).is-closing
+  :is(.sheet-backdrop, .station-quick-backdrop) {
+  opacity: 0;
+  backdrop-filter: blur(0);
+}
+
+/* The motion system deliberately stays compositor-friendly: only opacity and
+   transforms animate on dense route and station lists. */
+@keyframes component-section-enter {
+  from { opacity: .28; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.view-root.page-enter > * {
+  animation: component-section-enter var(--component-motion-slow) cubic-bezier(.16, 1, .3, 1) both;
+}
+.view-root.page-enter > :nth-child(2) { animation-delay: 40ms; }
+.view-root.page-enter > :nth-child(3) { animation-delay: 75ms; }
+.view-root.page-enter > :nth-child(4) { animation-delay: 105ms; }
+
+:is(button, a, input, .route-picker, .route-picker-row, .sheet-item, .sheet-saved-station,
+  .station-card, .station-directory-item, .line-option, .line-station-item, .settings-row,
+  .station-filter-button, .sheet-line-filter-button, .nav-item, .header-nav-item,
+  .detail-map-link, .extra-map-link, .primary-button, .secondary-button, .small-button,
+  .route-geo-button, .journey-boarded-button, .route-history-item) {
+  transition:
+    transform var(--component-motion) cubic-bezier(.16, 1, .3, 1),
+    opacity var(--component-motion) cubic-bezier(.16, 1, .3, 1),
+    color var(--component-motion) ease,
+    background-color var(--component-motion) ease,
+    border-color var(--component-motion) ease,
+    box-shadow var(--component-motion) cubic-bezier(.22, .8, .24, 1);
+}
+
+:is(.route-share-nut, .journey-nutbar, .offline-pill) {
+  animation-duration: var(--component-motion) !important;
+  animation-timing-function: cubic-bezier(.16, 1, .3, 1) !important;
+}
+
+@media (hover: hover) {
+  :is(.route-picker-row, .sheet-item, .sheet-saved-station, .station-card,
+    .station-directory-item, .line-option, .route-history-item, .detail-map-link,
+    .extra-map-link, .line-station-item):hover {
+    transform: translate3d(0, -3px, 0);
+  }
+
+  :is(.primary-button, .secondary-button, .small-button, .route-geo-button,
+    .station-filter-button, .sheet-line-filter-button, .journey-boarded-button):hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+:is(.primary-button, .secondary-button, .small-button, .route-picker, .route-geo-button,
+  .station-filter-button, .sheet-line-filter-button, .journey-boarded-button):active {
+  transform: scale(.98);
+  transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal,
+    .sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel,
+    .release-notes-panel, .sheet-backdrop, .station-quick-backdrop) {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+
+  :is(button, a, input, .route-picker, .route-picker-row, .sheet-item, .sheet-saved-station,
+    .station-card, .station-directory-item, .line-option, .line-station-item, .settings-row,
+    .station-filter-button, .sheet-line-filter-button, .nav-item, .header-nav-item,
+    .detail-map-link, .extra-map-link, .primary-button, .secondary-button, .small-button,
+    .route-geo-button, .journey-boarded-button, .route-history-item) {
+    transition-duration: 1ms !important;
+  }
+}
+:root[data-theme="dark"] :is(.more-section, .detail-section-card, .settings-card, .route-history-card, .schedule-card) { background: #0d2639; }
+:root[data-theme="dark"] :is(.search-box, .search-box.search-box-rich, .station-line-search-box) { border-color: #31546c; background: #0b2132; }
+:root[data-theme="dark"] .more-section-icon { color: #8be2aa !important; background: #153c2d !important; }
+:root[data-theme="dark"] .extra-map-link { background: #102c43; box-shadow: inset 0 0 0 1px #294b63; }
+:root[data-theme="dark"] .extra-map-link-copy strong { color: #f1f7fb; }
+:root[data-theme="dark"] .extra-map-link-button { color: #061827; background: #8bd8a8; }
+
+@media (max-width: 759px) {
+  :is(.more-section, .detail-section-card, .settings-card, .route-history-card, .schedule-card) { padding: 14px; }
+  .more-section + .more-section,
+  .detail-section-card + .detail-section-card { margin-block-start: 13px; }
+  .extra-map-link { min-height: 62px; padding: 10px; }
+  .extra-map-link-button { min-height: 32px; padding-inline: 8px; font-size: .62rem; }
+  .page-loader-brand,
+  .page-loader-brand.page-loader-inline { min-height: 198px; border-radius: 13px; }
+}
+
+/* Final motion layer. This deliberately follows legacy CSS so old one-off
+   overrides cannot silently flatten the interaction feedback. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --component-motion-fast: 200ms;
+    --component-motion: 340ms;
+    --component-motion-slow: 480ms;
+    --component-ease: cubic-bezier(.2, .85, .25, 1);
+    --component-ease-emphasized: cubic-bezier(.16, 1, .3, 1);
+  }
+
+  @keyframes component-loader-surface-in {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+
+  @keyframes component-loader-float {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(0, -5px, 0) scale(1.025); }
+  }
+
+  @keyframes component-loader-glow {
+    0%, 100% { opacity: .52; transform: scale(.94); }
+    50% { opacity: 1; transform: scale(1.08); }
+  }
+
+  .page-loader-brand,
+  .page-loader-brand.page-loader-inline {
+    background-size: 135% 135%;
+    animation: component-loader-surface-in var(--component-motion-slow) both;
+  }
+
+  .page-loader-brand::before,
+  .page-loader-brand::after {
+    animation: component-loader-glow 2.8s ease-in-out infinite !important;
+  }
+
+  .page-loader-brand::after { animation-delay: -1.35s !important; }
+
+  .page-loader-brand .brand-loader-orbit {
+    animation: component-loader-float 1.8s ease-in-out infinite !important;
+  }
+
+  .page-loader-brand .brand-loader-orbit img {
+    animation: component-loader-float 1.8s .12s ease-in-out infinite reverse;
+  }
+
+  .page-loader-brand .brand-loader-copy,
+  .page-loader-brand .brand-loader-track {
+    animation: component-section-enter var(--component-motion-slow) cubic-bezier(.16, 1, .3, 1) both !important;
+  }
+
+  .page-loader-brand .brand-loader-track { animation-delay: 90ms !important; }
+
+  :is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal) {
+    transition: opacity var(--component-motion) ease, visibility 0s linear var(--component-motion) !important;
+  }
+
+  /* Do not delay visibility while opening: delayed visibility prevents the
+     initial focus target from receiving keyboard focus until the fade ends. */
+  :is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal):not(.is-hidden) {
+    visibility: visible;
+    transition: opacity var(--component-motion) ease, visibility 0s linear 0s !important;
+  }
+
+  :is(.sheet-panel, .route-choice-panel, .station-quick-panel, .install-guide-modal-panel, .release-notes-panel) {
+    transition: transform var(--component-motion-slow), opacity var(--component-motion) ease, box-shadow var(--component-motion) ease !important;
+  }
+
+  :is(.sheet, .route-choice-modal, .station-quick-modal, .install-guide-modal, .release-notes-modal):not(.is-hidden)
+    :is(.sheet-backdrop, .station-quick-backdrop) {
+    transition: opacity var(--component-motion) ease, backdrop-filter var(--component-motion) ease !important;
+  }
+
+  :is(.route-picker-row, .sheet-item, .sheet-saved-station, .station-card, .station-directory-item,
+    .line-option, .line-station-item, .route-history-item, .settings-row, .detail-map-link,
+    .extra-map-link, .route-choice-option, .language-option, .official-contact-list a) {
+    transition:
+      transform var(--component-motion),
+      background-color var(--component-motion),
+      border-color var(--component-motion),
+      box-shadow var(--component-motion),
+      color var(--component-motion) !important;
+  }
+
+  @media (hover: hover) {
+    :is(.route-picker-row, .sheet-item, .sheet-saved-station, .station-card, .station-directory-item,
+      .line-option, .line-station-item, .route-history-item, .detail-map-link, .extra-map-link,
+      .route-choice-option, .language-option, .official-contact-list a):hover {
+      transform: translate3d(0, -3px, 0);
+      box-shadow: var(--component-shadow-hover);
+    }
+
+    :is(.primary-button, .secondary-button, .small-button, .route-submit, .route-geo-button,
+      .station-filter-button, .sheet-line-filter-button, .journey-boarded-button):not(:disabled):hover {
+      transform: translate3d(0, -2px, 0);
+      filter: saturate(1.04) brightness(1.02);
+    }
+
+    .header-nav-item:not(.is-active):hover,
+    .nav-item:not(.is-active):hover {
+      transform: translate3d(0, -1px, 0);
+    }
+  }
+}

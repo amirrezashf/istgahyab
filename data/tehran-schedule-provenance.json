@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "network": "tehran",
+  "policy": "Schedule files are separate from the station graph source. They remain estimate-only until an authoritative publisher and verification date are recorded.",
+  "lines": {
+    "1": { "file": "other/data-sources/train_schedule_1.json", "status": "unverified" },
+    "2": { "file": "other/data-sources/train_schedule_2.json", "status": "unverified" },
+    "3": { "file": "other/data-sources/train_schedule_3.json", "status": "unverified" },
+    "4": { "file": "other/data-sources/train_schedule_4.json", "status": "unverified" },
+    "5": { "file": "other/data-sources/train_schedule_5.json", "status": "unverified" },
+    "6": { "file": "other/data-sources/train_schedule_6.json", "status": "unverified" },
+    "7": { "file": "other/data-sources/train_schedule_7.json", "status": "unverified" }
+  }
+}

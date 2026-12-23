@@ -1,0 +1,21 @@
+Options -Indexes
+ErrorDocument 404 /404.html
+RewriteEngine On
+
+# Terminate redirects at the public edge if a trusted reverse proxy is used.
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} !^istgahyab\.ir$ [NC]
+RewriteRule ^ https://istgahyab.ir%{REQUEST_URI} [R=301,L,NE]
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "frame-ancestors 'none'"
+  <FilesMatch "^(index\.html|sw\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=3600, must-revalidate" "expr=%{REQUEST_URI} !~ m#^/(sw\.js|index\.html)$#"
+  </FilesMatch>
+</IfModule>
