@@ -14,7 +14,7 @@ const temporaryArchive = join(releaseDirectory, `.${archiveName}.next`);
 const fileList = join(releaseDirectory, `.${archiveName}.files`);
 
 const rootFiles = [
-  ".htaccess", "404.html", "NOTICE.md", "app-data.js", "app-directory-renderer.js", "app-navigation.js",
+  ".htaccess", "404.html", "LICENSE", "NOTICE.md", "app-data.js", "app-directory-renderer.js", "app-navigation.js",
   "app-route-renderer.js", "app-routing.js", "app-runtime.js", "app-search.js",
   "app-seo.js", "app-state.js", "app-station-renderer.js", "app-storage.js",
   "app-ui-controller.js", "app.js", "components.css", "haptics.js", "i18n.js",
