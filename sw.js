@@ -1,11 +1,11 @@
-const CACHE_NAME = "istgahyab-v165";
+const CACHE_NAME = "istgahyab-v168";
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./robots.txt",
   "./style.css?v=redesign-4",
   "./redesign.css?v=redesign-55",
-  "./components.css?v=3.0.0-r1",
+  "./components.css?v=3.0.0-r2",
   "./app-runtime.js?v=3.0.0-r1",
   "./app-storage.js?v=2.6.1-r1",
   "./app-state.js?v=2.6.1-r1",
@@ -21,8 +21,8 @@ const APP_ASSETS = [
   "./offline-data.js?v=2.5.1-r1",
   "./route-timing.js?v=3.0.0-r2",
   "./route-seo.css",
-  "./app.js?v=3.0.0-r6",
-  "./i18n.js?v=3.0.0-r3",
+  "./app.js?v=3.0.0-r8",
+  "./i18n.js?v=3.0.0-r5",
   "./haptics.js?v=2.4.1",
   "./manifest.webmanifest",
   "./data/data-manifest.js?v=3.0.0-r1",

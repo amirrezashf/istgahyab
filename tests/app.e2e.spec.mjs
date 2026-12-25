@@ -396,7 +396,7 @@ test("opens crawlable language and section URLs without requiring stored prefere
 
 test("uses history-based query URLs for internal navigation while keeping direct loading intact", async ({ page }) => {
   await openTehran(page);
-  await page.locator('.header-nav-item[data-nav="stations"]').click();
+  await page.getByRole("button", { name: "ایستگاه‌ها" }).first().click();
   await expect(page).toHaveURL(/\?city=tehran&page=stations$/);
   await expect(page.locator(".station-directory")).toBeVisible({ timeout: 8_000 });
 });

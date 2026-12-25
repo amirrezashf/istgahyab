@@ -555,3 +555,7 @@ body.city-picker-open .page-frame {
     }
   }
 }
+
+/* Keep the original map image in view at the initial zoom. */
+.static-map-card .map-stage { margin-inline: auto; }
+.static-map-card .map-stage img { display: block; width: 100%; min-width: 0; height: auto; }

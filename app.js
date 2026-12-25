@@ -21,7 +21,7 @@ if (!APP_STORAGE || !APP_STATE || !APP_DATA || !APP_SEARCH || !APP_ROUTING || !A
 const {
   tehranLineConfig, CITY_STORAGE_KEY, CITY_CONFIG, CITY_COORDINATE_BOUNDS, scheduleTypeLabels, facilityLabels,
   APP_NAME, APP_DOMAIN, APP_VERSION, ROUTE_STOP_BUFFER_MINUTES, ROUTE_TRANSFER_BUFFER_MINUTES, RELEASE_NOTES_READY,
-  APP_PAGES, SMART_ROUTING_ENABLED, SUPPORT_EMAIL, LOADER_MIN_DURATION, THEME_STORAGE_KEY, RECENTS_STORAGE_KEY,
+  APP_PAGES, SMART_ROUTING_ENABLED, SUPPORT_URL, LOADER_MIN_DURATION, THEME_STORAGE_KEY, RECENTS_STORAGE_KEY,
   ROUTE_HISTORY_STORAGE_KEY, ROUTE_ACCURACY_STORAGE_KEY, ROUTE_PREFERENCE_STORAGE_KEY, FAVORITE_STATIONS_STORAGE_KEY,
   HOME_STATION_STORAGE_KEY, WORK_STATION_STORAGE_KEY, RELEASE_STORAGE_KEY, SMART_ROUTE_AREA_OPTIONS,
   safeStorageGet, safeStorageSet, safeStorageRemove,
@@ -30,8 +30,6 @@ const { scopedKey, cityScopedKey, readJson, writeJson } = APP_STORAGE;
 let lineConfig = tehranLineConfig;
 const lazyDataLoads = new Map();
 const lazyDataFailures = new Set();
-let schematicStation = null;
-let schematicZoom = 1;
 const cityOfflineSyncs = new Map();
 
 function getDirectoryRendererContext() {
@@ -537,13 +535,6 @@ function renderLanguagePicker() {
 function attachEvents() {
   document.addEventListener("click", handleClick);
   document.addEventListener("keydown", trapDialogFocus);
-  document.addEventListener("keydown", (event) => {
-    const node = event.target.closest?.("[data-map-node]");
-    if (!node || !["Enter", " "].includes(event.key)) return;
-    event.preventDefault();
-    schematicStation = node.dataset.mapNode;
-    requestRender();
-  });
   dom.sheetSearchInput.addEventListener("input", (event) => {
     const safeQuery = I18N.sanitizeSearchInput(event.target.value);
     if (event.target.value !== safeQuery) event.target.value = safeQuery;
@@ -587,12 +578,6 @@ function attachEvents() {
 }
 
 async function handleClick(event) {
-  const mapNode = event.target.closest("[data-map-node]");
-  if (mapNode) {
-    schematicStation = mapNode.dataset.mapNode;
-    requestRender();
-    return;
-  }
   const target = event.target.closest("[data-action], [data-nav], [data-station], [data-smart-area], [data-line], [data-close-sheet], [data-zoom]");
   if (!target) {
     return;
@@ -692,22 +677,6 @@ async function handleClick(event) {
     return;
   }
   switch (action) {
-    case "map-set-from":
-    case "map-set-to": {
-      if (!schematicStation) return;
-      const target = action === "map-set-from" ? "from" : "to";
-      if (!setRouteStation(target, schematicStation)) return;
-      invalidateRouteResult();
-      navigate("route");
-      break;
-    }
-    case "schematic-zoom-in":
-    case "schematic-zoom-out": {
-      schematicZoom = Math.min(3, Math.max(0.5, schematicZoom + (action === "schematic-zoom-in" ? 0.25 : -0.25)));
-      const svg = document.querySelector(".schematic-viewport svg");
-      if (svg) svg.style.width = `${schematicZoom * Number(svg.dataset.baseWidth)}px`;
-      break;
-    }
     case "select-city": {
       const cityId = target.dataset.city;
       renderBootLoading();
@@ -1879,81 +1848,54 @@ function renderLinesPage() {
   return APP_DIRECTORY_RENDERER.renderLinesPage(getDirectoryRendererContext());
 }
 
-function renderSchematicMap() {
-  const lines = Object.entries(state.data?.lines || {}).map(([number, line]) => ({
-    number, stations: getUniqueLineStations(line),
-  })).filter((line) => line.stations.length);
-  if (!lines.length) return "";
-  const width = Math.max(640, ...lines.map((line) => line.stations.length * 38 + 100));
-  const height = lines.length * 76 + 60;
-  const nodes = lines.map(({ number, stations }, row) => {
-    const y = 44 + row * 76;
-    const color = getLineColor(Number(number));
-    const points = stations.map((station, index) => {
-      const x = 48 + index * (width - 96) / Math.max(1, stations.length - 1);
-      return { station, x };
-    });
-    const path = points.map(({ x }, index) => `${index ? "L" : "M"}${x},${y}`).join(" ");
-    const highlight = points.map(({ station }, index) => {
-      const pathNames = state.routeResult?.path?.map((item) => item.name || item) || [];
-      return pathNames.includes(station.name) ? index : -1;
-    });
-    return `<path d="${path}" stroke="${escapeHtml(color)}" stroke-width="7" fill="none" stroke-linecap="round"/>
-      ${points.slice(1).map(({ x }, index) => highlight[index] >= 0 && highlight[index + 1] >= 0
-        ? `<path d="M${points[index].x},${y} L${x},${y}" stroke="#ffb02e" stroke-width="12"/>` : "").join("")}
-      ${points.map(({ station, x }) => `<g role="button" tabindex="0" data-map-node="${escapeHtml(station.name)}" aria-label="${escapeHtml(station.fa)}" aria-pressed="${schematicStation === station.name}"><circle cx="${x}" cy="${y}" r="14" fill="transparent"/><circle cx="${x}" cy="${y}" r="${schematicStation === station.name ? 11 : 7}" fill="white" stroke="${escapeHtml(color)}" stroke-width="3"/><text x="${x}" y="${y + 23}" text-anchor="middle" font-size="12" fill="currentColor">${escapeHtml(station.fa)}</text></g>`).join("")}`;
-  }).join("");
-  return `<section class="map-card schematic-map"><h2 class="section-title">${escapeHtml(I18N.translateSource("نقشه شماتیک تعاملی"))}</h2>
-    <p>${escapeHtml(I18N.translateSource("برای انتخاب مبدا یا مقصد، ایستگاه را لمس کنید."))}</p>
-    <div class="schematic-actions"><button type="button" class="small-button" data-action="schematic-zoom-in" aria-label="Zoom in">+</button><button type="button" class="small-button" data-action="schematic-zoom-out" aria-label="Zoom out">−</button></div>
-    <div class="schematic-viewport"><svg xmlns="http://www.w3.org/2000/svg" data-base-width="${width}" style="width:${width * schematicZoom}px" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${nodes}</svg></div>
-    <p role="status">${escapeHtml(state.data.stationMap[schematicStation]?.fa || "")}</p>
-    <div class="schematic-actions"><button type="button" class="small-button" data-action="map-set-from">${escapeHtml(I18N.t("route.origin"))}</button><button type="button" class="small-button" data-action="map-set-to">${escapeHtml(I18N.t("route.destination"))}</button></div></section>`;
+function renderMapUnavailable() {
+  return `<section class="map-card static-map-card map-unavailable-card">
+    <h1 class="section-title">${escapeHtml(I18N.t("nav.map"))}</h1>
+    <p class="section-caption">${escapeHtml(I18N.translateSource("تصویر نقشه مترو در دسترس نیست."))}</p>
+  </section>`;
 }
 
 function renderMapPage() {
   const city = CITY_CONFIG[state.cityId];
-  const mapTitle = city?.transport === "bus" ? "نقشه اتوبوس و BRT تهران" : `نقشه متروی ${city?.name || "این شهر"}`;
+  const mapTitle = city?.transport === "bus" ? I18N.translateSource("نقشه اتوبوس و BRT تهران") : `${I18N.translateSource("نقشه مترو")} · ${getCityLabel(state.cityId)}`;
   const stationsWithCoords = state.data.stationsList.filter((station) => getValidCoordinates(station.latitude, station.longitude));
   const requestedStation = state.data.stationMap[state.mapStation];
   const selected = getValidCoordinates(requestedStation?.latitude, requestedStation?.longitude) ? requestedStation : stationsWithCoords[0];
-  const schematic = renderSchematicMap();
   const staticCityMap = city?.hasMap && city.mapSrc
     ? `
       <section class="map-card static-map-card">
         <div class="section-header">
           <div>
             <h1 class="section-title">${escapeHtml(mapTitle)}</h1>
-            <div class="meta-text">نقشه کامل شبکه مترو، قابل استفاده بدون اینترنت</div>
+            <div class="meta-text">${escapeHtml(I18N.translateSource("تصویر نقشه برای مشاهده آفلاین"))}</div>
           </div>
         </div>
         <div class="map-tools">
-          <button class="small-button" type="button" data-zoom="in"><i class="fa-solid fa-plus"></i> بزرگ‌نمایی</button>
-          <button class="small-button" type="button" data-zoom="out"><i class="fa-solid fa-minus"></i> کوچک‌نمایی</button>
-          <button class="small-button" type="button" data-zoom="reset"><i class="fa-solid fa-rotate-left"></i> اندازه اصلی</button>
+          <button class="small-button" type="button" data-zoom="in"><i class="fa-solid fa-plus" aria-hidden="true"></i> ${escapeHtml(I18N.translateSource("بزرگ‌نمایی"))}</button>
+          <button class="small-button" type="button" data-zoom="out"><i class="fa-solid fa-minus" aria-hidden="true"></i> ${escapeHtml(I18N.translateSource("کوچک‌نمایی"))}</button>
+          <button class="small-button" type="button" data-zoom="reset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> ${escapeHtml(I18N.translateSource("اندازه اصلی"))}</button>
         </div>
         <div class="map-viewer">
           <div class="map-stage" id="mapStage">${state.cityId === "tehran"
-            ? '<picture><source srcset="./assets/images/optimized/tehran-metro-map.webp" type="image/webp" /><img src="./data/map.png" alt="نقشه خطوط متروی تهران" /></picture>'
+            ? `<img src="./data/map.png" alt="${escapeHtml(mapTitle)}" />`
             : `<img src="${escapeHtml(city.mapSrc)}" alt="${escapeHtml(mapTitle)}" />`}</div>
         </div>
       </section>
     `
     : "";
   // Esfahan and Shiraz currently provide only an offline network map, not street-view data.
-  if (["esfahan", "shiraz"].includes(state.cityId)) return schematic + staticCityMap;
+  if (["esfahan", "shiraz"].includes(state.cityId)) return staticCityMap || renderMapUnavailable();
   if (!selected) {
-    return schematic + staticCityMap;
+    return staticCityMap || renderMapUnavailable();
   }
   if (!state.online) {
-    return `${schematic}${staticCityMap}<section class="map-card map-unavailable-card"><span class="map-unavailable-icon"><i class="fa-solid fa-wifi"></i></span><h2 class="section-title">نمای خیابانی ایستگاه‌ها</h2><p class="section-caption">نمای OpenStreetMap در حالت آفلاین بارگذاری نمی‌شود. نقشه مترو همچنان در دسترس است.</p></section>`;
+    return `${staticCityMap || renderMapUnavailable()}<section class="map-card map-unavailable-card"><span class="map-unavailable-icon"><i class="fa-solid fa-wifi"></i></span><h2 class="section-title">نمای خیابانی ایستگاه‌ها</h2><p class="section-caption">نمای OpenStreetMap در حالت آفلاین بارگذاری نمی‌شود. نقشه مترو همچنان در دسترس است.</p></section>`;
   }
   const delta = 0.028;
   const bbox = `${selected.longitude - delta},${selected.latitude - delta},${selected.longitude + delta},${selected.latitude + delta}`;
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${selected.latitude}%2C${selected.longitude}`;
   return `
-    ${schematic}
-    ${staticCityMap}
+    ${staticCityMap || renderMapUnavailable()}
     <section class="map-card osm-map-card">
       <div class="section-header">
         <div>
@@ -1962,7 +1904,15 @@ function renderMapPage() {
         </div>
       </div>
       <div class="map-tools"><button class="small-button" type="button" data-action="pick-map-station"><i class="fa-solid fa-location-dot"></i> انتخاب ایستگاه</button><span class="mini-badge">${escapeHtml(selected.fa)}</span></div>
-      <div class="osm-map-viewer"><iframe title="نمای خیابانی ${escapeHtml(selected.fa)}" src="${osmUrl}" loading="lazy" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>
+      <div class="osm-map-viewer"><iframe title="${escapeHtml(I18N.translateSource("نمای خیابانی ایستگاه‌ها"))}: ${escapeHtml(getLocalizedStationName(selected))}" src="${escapeHtml(osmUrl)}" loading="eager" sandbox="allow-scripts allow-same-origin" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <p class="section-caption">${escapeHtml(I18N.translateSource("اگر نقشه بارگذاری نشد، موقعیت ایستگاه را در یکی از سرویس‌های زیر باز کنید."))}</p>
+      <div class="map-tools">
+        ${[
+          [getNeshanUrl(selected.latitude, selected.longitude), "نمایش ایستگاه روی نشان"],
+          [getBaladUrl(selected.latitude, selected.longitude), "نمایش ایستگاه روی بلد"],
+          [getGoogleMapsUrl(selected.latitude, selected.longitude), "نمایش ایستگاه روی گوگل مپس"],
+        ].filter(([url]) => url).map(([url, label]) => `<a class="small-button" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(I18N.translateSource(label))}</a>`).join("")}
+      </div>
     </section>
   `;
 }
@@ -2110,7 +2060,7 @@ function renderMorePage() {
       <div class="contact-placeholder">
         <span class="contact-placeholder-icon"><i class="fa-solid fa-envelope-open-text"></i></span>
         <div>
-          <strong><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></strong>
+          <strong><a href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(more("contact"))}</a></strong>
           <div class="meta-text">${escapeHtml(more("supportHelp", { app: I18N.t("app.name") }))}</div>
         </div>
       </div>
@@ -3737,11 +3687,11 @@ function applyMapZoom() {
   const viewer = stage?.closest(".map-viewer");
   const image = stage?.querySelector("img");
   if (stage && viewer) {
-    const baseWidth = Math.max(Number(stage.dataset.baseWidth) || image?.naturalWidth || 1100, viewer.clientWidth || 0);
+    const baseWidth = Math.max(1, viewer.clientWidth);
     stage.dataset.baseWidth = String(baseWidth);
     stage.style.transform = "none";
-    stage.style.width = `${Math.max(viewer.clientWidth, Math.round(baseWidth * state.mapZoom))}px`;
-    stage.style.minWidth = stage.style.width;
+    stage.style.width = `${Math.round(baseWidth * state.mapZoom)}px`;
+    stage.style.minWidth = "0";
     stage.style.height = "auto";
 
     if (image && !image.complete) {
