@@ -59,7 +59,7 @@
     tehranLineConfig, CITY_STORAGE_KEY, CITY_CONFIG, CITY_COORDINATE_BOUNDS, scheduleTypeLabels, facilityLabels,
     APP_NAME: "ایستگاه یاب", APP_DOMAIN: "istgahyab.ir", APP_VERSION: "3.0.0", ROUTE_STOP_BUFFER_MINUTES: 0.5,
     ROUTE_TRANSFER_BUFFER_MINUTES: 1, RELEASE_NOTES_READY: true, APP_PAGES: new Set(["route", "smart-route", "stations", "lines", "map", "more"]),
-    SMART_ROUTING_ENABLED: false, SUPPORT_EMAIL: "amirreza.sr@icloud.com", LOADER_MIN_DURATION: 800,
+    SMART_ROUTING_ENABLED: false, SUPPORT_URL: "https://github.com/amirrezashf/istgahyab/issues/new", LOADER_MIN_DURATION: 800,
     THEME_STORAGE_KEY: "istgahyab-theme", RECENTS_STORAGE_KEY: "istgahyab-recents", ROUTE_HISTORY_STORAGE_KEY: "istgahyab-route-history",
     ROUTE_ACCURACY_STORAGE_KEY: "istgahyab-route-accuracy-v1", ROUTE_PREFERENCE_STORAGE_KEY: "istgahyab-route-preference-v1",
     FAVORITE_STATIONS_STORAGE_KEY: "istgahyab-favorite-stations", HOME_STATION_STORAGE_KEY: "istgahyab-home-station",

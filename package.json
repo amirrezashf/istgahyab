@@ -21,7 +21,7 @@
     "audit:seo:live": "node scripts/verify-live-seo.mjs",
     "audit:coordinates": "node scripts/verify-station-coordinates.mjs",
     "test:contract": "node --test tests/app.contract.test.mjs",
-    "test:e2e": "playwright test tests/app.e2e.spec.mjs tests/file-mode.e2e.spec.mjs tests/city-storage.e2e.spec.mjs",
+    "test:e2e": "playwright test tests/app.e2e.spec.mjs tests/file-mode.e2e.spec.mjs tests/city-storage.e2e.spec.mjs tests/bootstrap-recovery.e2e.spec.mjs tests/map-image.e2e.spec.mjs tests/street-map.e2e.spec.mjs",
     "test:offline": "playwright test tests/offline.e2e.spec.mjs",
     "test:visual": "playwright test tests/visual.e2e.spec.mjs",
     "test:lighthouse": "node scripts/run-lighthouse.mjs"

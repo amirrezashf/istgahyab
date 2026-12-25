@@ -224,8 +224,12 @@ if (!notice.includes("mostafa-kheibary/tehran-metro-data") || !notice.includes("
 }
 
 const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-if (!/sandbox="allow-scripts" referrerpolicy="no-referrer"/.test(appSource)) {
-  throw new Error("The OpenStreetMap iframe must remain sandboxed without extra permissions");
+// The external map needs its own origin for its scripts and storage. Keep
+// its sandbox permissions narrow and restrict frame sources to OSM.
+if (!/sandbox="allow-scripts allow-same-origin" referrerpolicy="strict-origin-when-cross-origin"/.test(appSource) ||
+    !html.includes("frame-src https://www.openstreetmap.org") ||
+    !appSource.includes("https://www.openstreetmap.org/export/embed.html")) {
+  throw new Error("The OpenStreetMap frame must use the restricted external origin and sandbox");
 }
 
 console.log("Static PWA build verification passed.");

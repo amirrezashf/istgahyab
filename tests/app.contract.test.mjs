@@ -211,7 +211,7 @@ test("route sharing, release notes, and offline cache have a versioned first-par
   assert.equal(/copyTextToClipboard\(shareUrl\)/.test(app), true);
   assert.equal(/function isInstalledApp\(\)/.test(app), true);
   assert.equal(/data-action="dismiss-release-notes"/.test(html), true);
-  assert.equal(/SUPPORT_EMAIL: "amirreza\.sr@icloud\.com"/.test(runtime), true);
+  assert.equal(runtime.includes('SUPPORT_URL: "https://github.com/amirrezashf/istgahyab/issues/new"'), true);
   assert.equal(/نسخه ۳\.۰\.۰/.test(html), true);
   assert.equal(/const CACHE_NAME = "istgahyab-v\d+";/.test(serviceWorker), true);
   assert.equal(/updateViaCache:\s*"none"/.test(app), true);
@@ -454,7 +454,7 @@ test("release notes and metadata have explicit RTL layout and crawlable app iden
   assert.equal(/offline-data\.js\?v=2\.5\.1-r1/.test(serviceWorker), true);
   assert.equal(/route-timing\.js\?v=3\.0\.0-r2/.test(html), true);
   assert.equal(/route-timing\.js\?v=3\.0\.0-r2/.test(serviceWorker), true);
-  assert.equal(/const useSri=\/\^https\?:\$\/\.test\(location\.protocol\)/.test(html), true);
+  assert.equal(/const useSri = \/\^https\?:\$\/\.test\(location\.protocol\)/.test(html), true);
   assert.equal(/window\.history\.pushState\(null, "", `\$\{url\.pathname\}\$\{url\.search\}`\)/.test(app), true);
   assert.equal(/theme_color": "#d97018"/.test(manifest), true);
 });
@@ -469,12 +469,12 @@ test("station detail metadata canonicalizes to the crawlable station landing pag
   assert.equal(/"@type": isBusNetwork \? "BusStation" : "TrainStation"/.test(appSeoSource), true);
 });
 
-test("static city maps use compressed images cached on demand", () => {
-  assert.equal(/tehran-metro-map\.webp/.test(app), true);
-  assert.equal(/<picture><source srcset="\.\/assets\/images\/optimized\/tehran-metro-map\.webp"/.test(app), true);
+test("static city maps use the original network image and cached city images", () => {
+  assert.equal(app.includes('<img src="./data/map.png"'), true);
+  assert.equal(app.includes('function renderSchematicMap()'), false);
   assert.equal(/esfahan: \{[^\n]*hasMap: true, mapSrc: "\.\/assets\/images\/optimized\/esfahan-metro-map\.webp"/.test(runtime), true);
   assert.equal(/shiraz: \{[^\n]*hasMap: true, mapSrc: "\.\/assets\/images\/optimized\/shiraz-metro-map\.webp"/.test(runtime), true);
-  assert.equal(/\["esfahan", "shiraz"\]\.includes\(state\.cityId\)\) return schematic \+ staticCityMap;/.test(app), true);
+  assert.equal(app.includes('function renderMapUnavailable()'), true);
   assert.equal(/cacheFirst\(event\.request\)/.test(serviceWorker), true);
   assert.equal(/Promise\.allSettled/.test(serviceWorker), true);
   assert.equal(serviceWorker.includes('"./data/map.png"'), false);
@@ -630,7 +630,7 @@ test("invalid hashes are isolated to the hero and the station sheet stays above 
 });
 
 test("internationalization, normalized station search, and gesture-safe haptics use shared utilities", () => {
-  assert.equal(/"src":"\.\/i18n\.js\?v=3\.0\.0-r3"/.test(html), true);
+  assert.equal(/"src":"\.\/i18n\.js\?v=3\.0\.0-r5"/.test(html), true);
   assert.equal(/"src":"\.\/haptics\.js\?v=2\.4\.1"/.test(html), true);
   assert.equal(/"src":"\.\/app-runtime\.js\?v=3\.0\.0-r1"/.test(html), true);
   assert.equal(/"src":"\.\/app-storage\.js\?v=2\.6\.1-r1"/.test(html), true);
@@ -654,9 +654,9 @@ test("internationalization, normalized station search, and gesture-safe haptics 
   assert.equal(/navigator\.vibrate/.test(app), false);
   assert.equal(/i18n\.matchesSearch\(getSearchIndex\(station, i18n\), query\)/.test(appSearchSource), true);
   assert.equal(/I18N\.sanitizeSearchInput\(event\.target\.value\)/.test(app), true);
-  assert.equal(/sandbox="allow-scripts" referrerpolicy="no-referrer"/.test(app), true);
+  assert.equal(/sandbox="allow-scripts allow-same-origin" referrerpolicy="strict-origin-when-cross-origin"/.test(app), true);
   assert.equal(/normalized\.searchIndex = i18n\.buildSearchIndex/.test(appDataSource), true);
-  assert.equal(/"\.\/i18n\.js\?v=3\.0\.0-r3"/.test(serviceWorker), true);
+  assert.equal(/"\.\/i18n\.js\?v=3\.0\.0-r5"/.test(serviceWorker), true);
   assert.equal(/"\.\/haptics\.js\?v=2\.4\.1"/.test(serviceWorker), true);
   assert.equal(/"\.\/app-runtime\.js\?v=3\.0\.0-r1"/.test(serviceWorker), true);
   assert.equal(/"\.\/app-storage\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
