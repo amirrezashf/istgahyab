@@ -49,6 +49,13 @@ test("keeps SRI valid for the boot shell and lazy city and timetable payloads", 
   const lazyData = extractJsonAssignment(dataManifestSource, "window.METRO_PLUS_DATA_MANIFEST");
 
   appScripts.forEach(assertSRIEntry);
+  const serviceWorker = read("sw.js");
+  for (const entry of appScripts) {
+    const contents = readFileSync(new URL(localPath(entry.src), root));
+    const expectedHash = createHash("sha384").update(contents).digest("hex").slice(0, 16);
+    assert.equal(new URL(entry.src, "https://example.invalid/").searchParams.get("h"), expectedHash);
+    assert.ok(serviceWorker.includes(JSON.stringify(entry.src)), `Service worker does not precache ${entry.src}`);
+  }
   Object.values(lazyData.cities).forEach(assertSRIEntry);
   Object.values(lazyData.schedules).forEach(assertSRIEntry);
 });

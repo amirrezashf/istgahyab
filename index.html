@@ -14,7 +14,6 @@
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta name="googlebot" content="index,follow,max-image-preview:large" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta http-equiv="Permissions-Policy" content="geolocation=(self), camera=(), microphone=(), payment=(), usb=()" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-OEFp0ChzjmcEFKuUddP1+iwzlMSKQJIcr90C0DiLzxQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'self'; frame-src https://www.openstreetmap.org; upgrade-insecure-requests" />
     <link rel="canonical" href="https://istgahyab.ir/" />
     <link rel="alternate" hreflang="fa" href="https://istgahyab.ir/?lang=fa" />
@@ -43,11 +42,11 @@
     <link rel="icon" href="./assets/images/icons/favicon-64.png" sizes="64x64" type="image/png" />
     <link rel="apple-touch-icon" href="./assets/images/icons/apple-touch-icon.png" sizes="180x180" />
     <link rel="stylesheet" href="./assets/fonts/fontawesome/css/all.min.css" />
-    <link rel="stylesheet" href="./style.css?v=redesign-4" />
-    <link rel="stylesheet" href="./redesign.css?v=redesign-55" />
-    <link rel="stylesheet" href="./components.css?v=3.0.0-r2" />
+    <link rel="stylesheet" href="./style.css?v=redesign-5" />
+    <link rel="stylesheet" href="./redesign.css?v=redesign-56" />
+    <link rel="stylesheet" href="./components.css?v=3.0.0-r12" />
   </head>
-  <body>
+  <body class="city-picker-open">
     <a class="skip-link" href="#mainContent" data-i18n="a11y.skipToContent">پرش به محتوای اصلی</a>
     <noscript>
       <main class="noscript-seo" lang="fa" dir="rtl">
@@ -85,9 +84,10 @@
             </button>
           </div>
           <div class="topbar-control-group">
-            <button class="icon-button" id="themeButton" type="button" aria-label="تغییر پوسته">
+            <button class="icon-button" id="themeButton" type="button" aria-label="تغییر پوسته" aria-haspopup="dialog" aria-expanded="false" aria-controls="themeMenu">
               <i class="fa-solid fa-moon"></i>
             </button>
+            <div class="theme-menu" id="themeMenu" hidden></div>
             <button class="icon-button is-hidden" id="backButton" type="button" aria-label="بازگشت">
               <i class="fa-solid fa-arrow-left directional-arrow"></i>
             </button>
@@ -150,12 +150,21 @@
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
-        <label class="search-box">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input id="sheetSearchInput" type="search" placeholder="نام ایستگاه را جستجو کنید" aria-label="جستجوی ایستگاه" aria-describedby="sheetResultsStatus" data-dialog-initial-focus />
-        </label>
-        <div class="sheet-line-filter-row" id="sheetLineFilters" role="group" aria-label="فیلتر خطوط"></div>
-        <p id="sheetResultsStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="sheet-search-group">
+          <label id="sheetSearchLabel" for="sheetSearchInput">جستجوی ایستگاه</label>
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="sheetSearchInput" type="search" placeholder="نام ایستگاه را جستجو کنید" aria-describedby="sheetResultsStatus" data-dialog-initial-focus />
+          </div>
+        </div>
+        <div class="sheet-saved-slot" id="sheetSavedStations"></div>
+        <div class="sheet-filter-summary">
+          <div class="sheet-filter-group" id="sheetFilterGroup">
+            <span id="sheetLineFiltersLabel"></span>
+            <div class="sheet-line-filter-row" id="sheetLineFilters" role="group" aria-labelledby="sheetLineFiltersLabel"></div>
+          </div>
+          <p id="sheetResultsStatus" class="sheet-results-status" role="status" aria-live="polite" aria-atomic="true"></p>
+        </div>
         <div class="sheet-list" id="sheetList" role="list"></div>
       </div>
     </div>
@@ -199,7 +208,7 @@
       </section>
     </div>
 
-    <script id="appScriptManifest" type="application/json">[{"src":"./data/data-manifest.js?v=3.0.0-r1","integrity":"sha384-+XyQF5mY8ZmcQXdbeAWGgX6Ob0mWd8w4LTepOc1Mw080oE6SXAxhOmkGi3LoGg41"},{"src":"./i18n.js?v=3.0.0-r5","integrity":"sha384-vI9bNb30jLzRpFN/Fb5u5aWaWN7g7QBNAmFBoGwC1GoE8Atv5VNmZYmt8vIYfDOP"},{"src":"./haptics.js?v=2.4.1","integrity":"sha384-s5/XMSd+FxRQ+acBu3gAcll96QC8ZZF9Ir+yUWJv1gEfFHkaTkHEkpU1RdknyxoQ"},{"src":"./app-runtime.js?v=3.0.0-r1","integrity":"sha384-EpTkJ0fNaowvgZlewveVB7fJ5u0xXqoVJi1mBN0s0m4q5RgQQxDiifXLKJH2vVwB"},{"src":"./app-storage.js?v=2.6.1-r1","integrity":"sha384-aI8heiKA1lfyOTt6f+csdSAwBoJNbaQlPbMch9WbIezjrG8Bj/JznKd0MftSAWPx"},{"src":"./app-state.js?v=2.6.1-r1","integrity":"sha384-GTuT/MXLysQ+CaR4dWMWw9+BEOHKZRTVYAk4WgcB52N2S181hfmaZvfKCn7bDt4s"},{"src":"./app-data.js?v=2.6.1-r1","integrity":"sha384-pxDuzPaSqznPvKm9UjpCdI508dOvXN+yAQrLI4460+1PDPqwtA3sT5XBpDX8ecwt"},{"src":"./app-search.js?v=2.6.1-r1","integrity":"sha384-D8hypmtG0dQvJzVL+tpI3+Gn4fVQa4hYDEwF+kQVDFEr8JmLnI7mrcPmga3AmHQZ"},{"src":"./app-routing.js?v=2.6.1-r1","integrity":"sha384-glfcBXRLcCuogjEoft8uivlDb4ANTPzijIOE/glSIeln/3cgO13gl3kRozbIoxQz"},{"src":"./app-navigation.js?v=2.6.1-r1","integrity":"sha384-0ufahAeW8k1FjDH3w23f4Jp13Yo0lTTUAJ8wa+dm95YOLu/QFouzZC0VZdj5QWlo"},{"src":"./app-seo.js?v=3.0.0-r2","integrity":"sha384-N6/52IJ1W9+ygMsSCaK2yqVNM5OtE6e6tKhmFE/lEyDx2sMirJznQ7n2M4ufvV0J"},{"src":"./app-directory-renderer.js?v=2.6.1-r1","integrity":"sha384-Cy6cFMVo3cxB82VDOrjC9K9vHhwxwgHwfcVnkRCWHZWf58fQJ9MQNOji1jwVG7Bw"},{"src":"./app-station-renderer.js?v=2.6.1-r1","integrity":"sha384-1QCx5fJ2y85jqjMET7hLSPXjvv0hrhjCoQ5E8T3fVSTm+zA2nTLZWoR4iKDxHw+s"},{"src":"./app-route-renderer.js?v=3.0.0-r2","integrity":"sha384-Irk+4dsbmDz9SiOvJyOQYcITl9KNK1fAIvCUGCPllMvQm7OvL2/eA2HBGfU7RiM0"},{"src":"./app-ui-controller.js?v=3.0.0-r1","integrity":"sha384-e+uycMhE/OObwkNP2PrkSsIvapf+/ayPmV+rZmtUaUVNe1oInwO0JgjF0EmdEl8d"},{"src":"./offline-data.js?v=2.5.1-r1","integrity":"sha384-qSPPWjTK1rmnOUZgYhNO2z2X2eqPbE8GtLZOLYKIKUsAO5l45M7BZ6BaBu/LmIjK"},{"src":"./route-timing.js?v=3.0.0-r2","integrity":"sha384-fzetyMinqerod1/OeGOo5L2ecBlmWZpV0oKViIejPTOL+ycdrZPMaBwbHknJtwhm"},{"src":"./app.js?v=3.0.0-r8","integrity":"sha384-MJMRrKf1Ob0st+w+JKeWer87GGwEl+HcmwwuLA+yb6ZTO2tnmoOyMGZONOsun1Gg"}]</script>
+    <script id="appScriptManifest" type="application/json">[{"src":"./data/data-manifest.js?v=3.0.0-r1&h=470638431b2da328","integrity":"sha384-RwY4QxstoyhKrCe9LnVLIUQgkXbTycFtvDNo8Dfe6SLfi8aMz2q6v2jKWmW6XP7Q"},{"src":"./i18n.js?v=3.0.0-r5&h=ec05336cb5b65177","integrity":"sha384-7AUzbLW2UXfL+rt3DbRFGyp83S7PhYU/Rw3Mbga/aJOrSXfgm7YNjnBdKZ8IT80f"},{"src":"./haptics.js?v=2.4.1&h=b39fd731277e1714","integrity":"sha384-s5/XMSd+FxRQ+acBu3gAcll96QC8ZZF9Ir+yUWJv1gEfFHkaTkHEkpU1RdknyxoQ"},{"src":"./app-runtime.js?v=3.0.0-r1&h=870e95133e8b6428","integrity":"sha384-hw6VEz6LZChbtIVbMvKZFvYEjrfNujLAJxxMqkoMUQ9dgDaIMCgSLAMVgpDZPo77"},{"src":"./app-storage.js?v=2.6.1-r1&h=688f217a2280d657","integrity":"sha384-aI8heiKA1lfyOTt6f+csdSAwBoJNbaQlPbMch9WbIezjrG8Bj/JznKd0MftSAWPx"},{"src":"./app-state.js?v=2.6.1-r1&h=b2b9b18b87a07fb3","integrity":"sha384-srmxi4egf7PMVQ6i7RP3mecMx7jlC//ZzNCRTCjEPRhwOm8YBUF1igPM21npOcm5"},{"src":"./app-data.js?v=2.6.1-r1&h=9c28ccee4f40349c","integrity":"sha384-nCjM7k9ANJy7m8ILC/+z0QBVaWU/cC1Znf+XJ8Av51ep5rOtR+KbRfWg/XsOw3sn"},{"src":"./app-search.js?v=2.6.1-r1&h=0fc872a66b46d1d4","integrity":"sha384-D8hypmtG0dQvJzVL+tpI3+Gn4fVQa4hYDEwF+kQVDFEr8JmLnI7mrcPmga3AmHQZ"},{"src":"./app-routing.js?v=2.6.1-r1&h=1c6736e869bcb952","integrity":"sha384-HGc26Gm8uVJv+S3U4hbJA98yvK4vrY8Dh0mY/Zn/C9RGDqbqxxcLRu7uSGXySoxm"},{"src":"./app-navigation.js?v=2.6.1-r1&h=3f747b205703e7d5","integrity":"sha384-P3R7IFcD59V5SXQDJzx8ml2XXYoOJ9uHxUt8X6ogIJpXgY8+6zcaS3j3QYSBxJnP"},{"src":"./app-seo.js?v=3.0.0-r2&h=2496bf8f9d4ac06e","integrity":"sha384-JJa/j51KwG4MxPJuhBnit7LHBbyGcOIrufPO829BqSHgGsXybaHFckHoriVxw0Nz"},{"src":"./app-directory-renderer.js?v=2.6.1-r1&h=266dd3dc4b9509f7","integrity":"sha384-Jm3T3EuVCffgWIGsl0jpP0F7A118d23Y4lnDOLuwfsnKL41ABKHu3TyfMJ1GG/Xv"},{"src":"./app-station-renderer.js?v=2.6.1-r1&h=4d926c05ab491cc9","integrity":"sha384-TZJsBatJHMnD28Q4kIo9QFvpSWVeISNMX4qhYdFY3Kb6D2WC3V4LSINVDHXIFYLu"},{"src":"./app-route-renderer.js?v=3.0.0-r2&h=bcb851cd4629522b","integrity":"sha384-vLhRzUYpUivuTEgkQESen8BYlLPbUTyuBqzC/s1PX9RfnC2Kyqi6BxIcdIhRMhKP"},{"src":"./app-ui-controller.js?v=3.0.0-r1&h=994c606a44c3cc13","integrity":"sha384-mUxgakTDzBO2eb1Z7L568OiCOCwtJY26tnOOdYyIuY37walvbmvBJmbhGtKj5Jy/"},{"src":"./offline-data.js?v=2.5.1-r1&h=a923cf5a34cad6b9","integrity":"sha384-qSPPWjTK1rmnOUZgYhNO2z2X2eqPbE8GtLZOLYKIKUsAO5l45M7BZ6BaBu/LmIjK"},{"src":"./route-timing.js?v=3.0.0-r2&h=7f37adc8c8a7a9ea","integrity":"sha384-fzetyMinqerod1/OeGOo5L2ecBlmWZpV0oKViIejPTOL+ycdrZPMaBwbHknJtwhm"},{"src":"./app.js?v=3.0.0-r9&h=db9f8bf1e9f43fd2","integrity":"sha384-25+L8en0P9I0fVzE+CWxbhAhwplxwUdnyqUyKd1tAE/tRQ4oevvWsXkTK3auEwnX"}]</script>
     <script id="appScriptLoader">(function () {
       const manifest = JSON.parse(document.getElementById("appScriptManifest").textContent);
       const useSri = /^https?:$/.test(location.protocol);

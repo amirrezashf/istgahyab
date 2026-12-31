@@ -3,61 +3,66 @@
   "use strict";
 
   function renderStationDetailPage(context, detail) {
-    const { state, lineConfig, fmt, I18N, escapeHtml, getLineColor, renderLineBadges, getLocalizedSourceText, toFaDigits } = context;
+    const { state, lineConfig, fmt, I18N, escapeHtml, getLineColor, renderLineBadges, getLocalizedStationName, getStationAddress, toFaDigits } = context;
     const { station, nearbyPlaces, facilities, schedules, maps, intermodal } = detail;
     if (!station) return `<section class="card"><p class="hero-text">ایستگاه موردنظر پیدا نشد.</p></section>`;
 
     const primaryLine = lineConfig[station.lines[0]];
+    const isBrt = state.cityId === "tehran_bus";
+    const brtNote = ({
+      fa: station.legacyOnly ? "شناسهٔ قدیمی این ایستگاه نگاشت قطعی ندارد؛ مسیریابی آن در دسترس نیست." : "کد ایستگاه و خطوط از snapshot ثبت‌شده‌اند؛ زمان حرکت و وضعیت زنده مشخص نیست.",
+      ar: station.legacyOnly ? "لم يتأكد ربط معرّف هذه المحطة القديم؛ التوجيه غير متاح." : "رمز المحطة والخطوط من نسخة بيانات محفوظة؛ لا تتوفر مواعيد أو حالة مباشرة.",
+      en: station.legacyOnly ? "This old stop ID has no verified match; routing is unavailable." : "Stop code and lines come from a saved snapshot; timetables and live status are unknown.",
+      tr: station.legacyOnly ? "Bu eski durak kimliğinin doğrulanmış eşleşmesi yok; rota kullanılamıyor." : "Durak kodu ve hatlar kayıtlı verilerden gelir; saatler ve canlı durum bilinmiyor.",
+    })[state.locale] || "";
+    const address = getStationAddress?.(station) || station.address;
     const isInterchange = station.lines.length > 1;
     const isFavorite = state.favoriteStations.includes(station.name);
-    const serviceSummary = isInterchange
-      ? `ایستگاه تقاطعی میان ${fmt.format(station.lines.length)} خط`
-      : primaryLine?.name || "ایستگاه مترو";
+    const serviceSummary = isInterchange ? I18N.t("station.transferSummary", { count: fmt.format(station.lines.length) }) : "";
     const detailNoticeMarkup = state.detailNotice
       ? `<div class="detail-notice detail-notice-${state.detailNotice.tone}"><i class="fa-solid ${state.detailNotice.tone === "error" ? "fa-circle-xmark" : "fa-circle-check"}"></i><span>${escapeHtml(state.detailNotice.message)}</span></div>`
       : "";
 
     return `
       <div class="station-detail-layout">
-        <section class="detail-hero" style="--station-line-color:${primaryLine ? getLineColor(primaryLine) : "var(--accent)"}">
+        <section class="detail-hero" style="--station-line-color:${primaryLine ? getLineColor(station.lines[0]) : "var(--accent)"}">
           <div class="detail-hero-top">
             <div class="detail-hero-main">
               <div class="badge-row">${renderLineBadges(station.lines)}</div>
-              <div class="detail-title-wrap"><span class="detail-kicker">${escapeHtml(serviceSummary)}</span><h1 class="detail-title">${escapeHtml(station.fa)}</h1></div>
-              ${station.address ? `<div class="hero-text detail-address">${escapeHtml(station.address)}</div>` : ""}
+              <div class="detail-title-wrap">${serviceSummary ? `<span class="detail-kicker">${escapeHtml(serviceSummary)}</span>` : ""}<h1 class="detail-title">${escapeHtml(getLocalizedStationName?.(station) || station.fa)}</h1></div>
+              ${address ? `<div class="hero-text detail-address">${escapeHtml(address)}</div>` : ""}
             </div>
-            <div class="detail-orb"><span>${toFaDigits(station.lines.length)}</span><small>خط</small></div>
+            <div class="detail-orb" aria-hidden="true"><span>${toFaDigits(station.lines.length)}</span><small>خط</small></div>
           </div>
-          ${maps.google ? renderMapLinks(escapeHtml, maps) : ""}
-          ${isInterchange ? `<div class="interchange-note"><i class="fa-solid fa-shuffle"></i><span>ایستگاه تقاطعی: برای تغییر خط، تابلوهای راهنمای خط بعدی را دنبال کنید.</span></div>` : ""}
-          ${intermodal ? `<div class="intermodal-note"><i class="fa-solid fa-bus"></i><span>اتصال مترو و BRT: این ایستگاه با ایستگاه BRT «${escapeHtml(intermodal)}» هم‌نام است.</span></div>` : ""}
-          ${renderStationFacts(context, station, facilities, nearbyPlaces)}
-          <div class="detail-actions-grid">
+          ${isBrt ? `<p class="section-caption" role="note">${escapeHtml(brtNote)}</p>` : ""}
+          ${station.legacyOnly ? "" : `<div class="detail-actions-grid">
               <button class="primary-button detail-action-button" type="button" data-action="set-from-current"><i class="fa-solid fa-location-dot"></i>انتخاب به عنوان مبدا</button>
               <button class="secondary-button detail-action-button" type="button" data-action="set-to-current"><i class="fa-solid fa-flag-checkered"></i>انتخاب به عنوان مقصد</button>
-            </div>
+            </div>`}
           <div class="detail-station-save-actions" aria-label="ذخیره ایستگاه">
             <button class="small-button ${isFavorite ? "is-active" : ""}" type="button" data-action="toggle-favorite-station" data-station="${escapeHtml(station.name)}"><i class="fa-solid fa-star"></i>${isFavorite ? "ذخیره شده" : "افزودن به علاقه‌مندی‌ها"}</button>
             <button class="small-button" type="button" data-action="save-station-shortcut" data-shortcut="home" data-station="${escapeHtml(station.name)}"><i class="fa-solid fa-house"></i> خانه</button>
             <button class="small-button" type="button" data-action="save-station-shortcut" data-shortcut="work" data-station="${escapeHtml(station.name)}"><i class="fa-solid fa-briefcase"></i> محل کار</button>
           </div>
           ${detailNoticeMarkup}
+          ${isInterchange ? `<div class="interchange-note"><i class="fa-solid fa-shuffle"></i><span>${escapeHtml(I18N.t("station.transferHelp"))}</span></div>` : ""}
+          ${intermodal ? `<div class="intermodal-note"><i class="fa-solid fa-bus"></i><span>${escapeHtml(I18N.t("station.intermodalHelp", { station: intermodal }))}</span></div>` : ""}
+          ${maps.google ? renderMapLinks(escapeHtml, maps) : ""}
+          ${maps.google && ["shiraz", "tabriz"].includes(state.cityId) ? `<p class="section-caption station-map-attribution">${escapeHtml(I18N.t("location.osmAttribution"))} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (ODbL)</p>` : ""}
+          ${renderStationFacts(context, station, facilities, nearbyPlaces, Boolean(maps.google))}
         </section>
-        <div class="card detail-sections-pair">
+        ${isBrt ? "" : `<div class="card detail-sections-pair">
           ${renderFacilities(context, facilities)}
           ${renderNearbyPlaces(context, nearbyPlaces)}
         </div>
-        ${renderSchedules(context, schedules)}
+        ${renderSchedules(context, schedules)}`}
       </div>
     `;
   }
 
-  function renderStationFacts({ lineConfig, fmt, I18N, escapeHtml }, station, facilities, nearbyPlaces) {
-    const lineNames = station.lines.map((line) => lineConfig[line]?.name || `${I18N.t("common.line")} ${line}`).join("، ");
-    const hasLocation = Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude));
+  function renderStationFacts({ fmt, I18N, escapeHtml }, station, facilities, nearbyPlaces, hasLocation) {
     const facts = [
-      { icon: "fa-solid fa-train-subway", label: I18N.t("station.lines"), value: lineNames || I18N.t("common.unknown") },
-      { icon: "fa-solid fa-arrows-left-right-to-line", label: I18N.t("station.connections"), value: fmt.format(station.relations.length) },
+      { icon: "fa-solid fa-arrows-left-right-to-line", label: I18N.t("station.connections"), value: fmt.format(station.connectionCount ?? station.relations.length) },
       { icon: "fa-solid fa-screwdriver-wrench", label: I18N.t("station.recordedFacilities"), value: fmt.format(facilities.length) },
       { icon: "fa-solid fa-location-dot", label: I18N.t("station.nearbyCount"), value: fmt.format(nearbyPlaces.length) },
       { icon: hasLocation ? "fa-solid fa-map-location-dot" : "fa-solid fa-location-crosshairs", label: hasLocation ? I18N.t("station.locationRecorded") : I18N.t("station.locationMissing"), value: hasLocation ? I18N.t("common.enabled") : I18N.t("common.unknown") },
@@ -107,7 +112,8 @@
     const primaryLine = lineConfig[station.lines[0]];
     const isInterchange = station.lines.length > 1;
     const routeSummary = isInterchange ? `تقاطع ${fmt.format(station.lines.length)} خط` : primaryLine?.name || "خط مترو";
-    const relationSummary = station.relations.length ? `${fmt.format(station.relations.length)} ایستگاه متصل` : "بدون اتصال ثبت‌شده";
+    const connectionCount = station.connectionCount ?? station.relations.length;
+    const relationSummary = connectionCount ? `${fmt.format(connectionCount)} ایستگاه متصل` : "بدون اتصال ثبت‌شده";
     return `
       <article class="station-card" style="--station-line-color:${primaryLine ? getLineColor(primaryLine) : "var(--accent)"}">
         <div class="station-card-top"><div class="station-card-main"><div class="station-card-head"><div><span class="station-card-kicker">${escapeHtml(routeSummary)}</span><strong class="station-card-title">${escapeHtml(station.fa)}</strong></div><span class="station-card-chevron"><i class="fa-solid fa-angle-left directional-arrow"></i></span></div>${station.address ? `<div class="station-card-address">${escapeHtml(station.address)}</div>` : ""}<div class="station-card-meta-row"><span class="station-card-meta"><i class="fa-solid fa-arrows-left-right-to-line"></i>${escapeHtml(relationSummary)}</span>${isInterchange ? `<span class="station-card-meta is-accent"><i class="fa-solid fa-shuffle"></i>ایستگاه تعویض خط</span>` : ""}</div></div><div class="station-card-badges">${renderLineBadges(station.lines)}</div></div>

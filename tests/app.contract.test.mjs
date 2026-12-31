@@ -31,9 +31,9 @@ test("accessibility foundations expose semantic landmarks, bounded live regions,
   assert.equal(/<main class="page-frame" id="mainContent" tabindex="-1">/.test(html), true);
   assert.equal(/id="viewRoot" class="view-root"(?![^>]*aria-live)/.test(html), true);
   assert.equal(/id="appStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/.test(html), true);
-  assert.equal(/id="sheetResultsStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/.test(html), true);
+  assert.equal(/id="sheetResultsStatus" class="sheet-results-status" role="status" aria-live="polite" aria-atomic="true"/.test(html), true);
   assert.equal(/id="sheetSearchInput" type="search"[^>]*aria-describedby="sheetResultsStatus"/.test(html), true);
-  assert.equal(/id="sheetLineFilters" role="group" aria-label="فیلتر خطوط"/.test(html), true);
+  assert.equal(/id="sheetLineFilters" role="group" aria-labelledby="sheetLineFiltersLabel"/.test(html), true);
   assert.equal(/id="pickerSheet"[^>]*tabindex="-1"/.test(html), true);
   assert.equal(/const APP_UI_CONTROLLER = window\.ISTGAHYAB_APP_UI_CONTROLLER;/.test(app), true);
   assert.equal(/const dialogFocusOrigins = new WeakMap\(\);/.test(appUiControllerSource), true);
@@ -213,14 +213,14 @@ test("route sharing, release notes, and offline cache have a versioned first-par
   assert.equal(/data-action="dismiss-release-notes"/.test(html), true);
   assert.equal(runtime.includes('SUPPORT_URL: "https://github.com/amirrezashf/istgahyab/issues/new"'), true);
   assert.equal(/نسخه ۳\.۰\.۰/.test(html), true);
-  assert.equal(/const CACHE_NAME = "istgahyab-v\d+";/.test(serviceWorker), true);
+  assert.equal(/const CACHE_NAME = "istgahyab-v\d+-[0-9a-f]{12}";/.test(serviceWorker), true);
   assert.equal(/updateViaCache:\s*"none"/.test(app), true);
   assert.equal(/controllerchange/.test(app), false);
   assert.equal(/location\.reload\(\)/.test(app), false);
   assert.equal(/skipWaiting\(\)/.test(serviceWorker), false);
   assert.equal(/event\.request\.mode === "navigate" \? networkFirst\(event\.request\) : cacheFirst\(event\.request\)/.test(serviceWorker), true);
   assert.equal(/cache-lazy-assets/.test(serviceWorker), true);
-  assert.equal(/function ensureCityData\(cityId\)/.test(app), true);
+  assert.equal(/function ensureCityData\(cityId(?:,|\))/.test(app), true);
   assert.equal(/function ensureTehranSchedule\(line\)/.test(app), true);
   assert.equal(/OFFLINE_DATA\.read\("timetables", scope, entry\?\.integrity\)/.test(app), true);
   assert.equal(/OFFLINE_DATA\.write\("timetables", scope, entry\.integrity, schedule\)/.test(app), true);
@@ -321,7 +321,7 @@ test("keeps iOS Safari installation and update guidance separate from the Androi
   assert.equal(/state\.installPrompt = null;[\s\S]*?syncInstallButton\(\);[\s\S]*?await installPrompt\.prompt\(\)/.test(app), true);
   assert.equal(/id="installGuideContent"/.test(html), true);
   assert.equal(/iOS, installation happens inside Safari/.test(i18nSource), true);
-  assert.equal(/const CACHE_NAME = "istgahyab-v\d+";/.test(serviceWorker), true);
+  assert.equal(/const CACHE_NAME = "istgahyab-v\d+-[0-9a-f]{12}";/.test(serviceWorker), true);
 });
 
 test("the approved 3.0.0 release notes are present and localized", () => {
@@ -509,7 +509,9 @@ test("route station selection exposes complete line filters and avoids legacy de
   assert.equal(/function renderSheetLineFilters\(\)/.test(app), true);
   assert.equal(/data-action="filter-sheet-line"/.test(app), true);
   assert.equal(/\.filter\(\(station\) => state\.sheetLineFilter === "all" \|\| station\.lines\.some/.test(app), true);
-  assert.equal(/\.slice\(0, 80\)/.test(app), false);
+  const routeSheet = app.slice(app.indexOf("function renderSheet()"), app.indexOf("function renderSheetSavedShortcuts()"));
+  assert.equal(/results\.slice\(0, 80\)/.test(routeSheet), true);
+  assert.equal(/sheet\.showingFirstResults/.test(routeSheet), true);
   assert.equal(/detail-overview-grid/.test(app), false);
   assert.equal(/detail-ribbon-text/.test(app), false);
   assert.equal(/route-strip/.test(app), false);
@@ -616,7 +618,7 @@ test("offline storage can be managed without duplicating saved stations on the r
 });
 
 test("invalid hashes are isolated to the hero and the station sheet stays above mobile keyboards", () => {
-  assert.equal(/APP_PAGES: new Set\(\["route", "smart-route", "stations", "lines", "map", "more"\]\)/.test(runtime), true);
+  assert.equal(/APP_PAGES: new Set\(\["home", "route", "smart-route", "stations", "lines", "map", "more"\]\)/.test(runtime), true);
   assert.equal(/if \(!pages\?\.has\(page\)\) return \{ \.\.\.emptyResult, page: "not-found", detailOrigin: "not-found", isNotFound: true \};/.test(appNavigationSource), true);
   assert.equal(/if \(route\.isNotFound\) \{[^}]*state\.currentPage = "not-found"/s.test(app), true);
   assert.equal(/case "not-found":\s*dom\.viewRoot\.innerHTML = renderUnknownHashPage\(\);/s.test(app), true);
@@ -625,16 +627,16 @@ test("invalid hashes are isolated to the hero and the station sheet stays above 
   assert.equal(/route-empty-steps/.test(app), false);
   assert.equal(/function syncSheetViewport\(\)/.test(app), true);
   assert.equal(/window\.visualViewport\?\.addEventListener\("resize", syncSheetViewport/.test(app), true);
-  assert.equal(/\.sheet-panel \{ height:\s*min\(82vh, 620px\); \}/.test(css), true);
+  assert.equal(/\.sheet-panel \{ height:\s*min\(82vh, 760px\); \}/.test(css), true);
   assert.equal(/\.sheet-panel \{[^}]*bottom:\s*var\(--sheet-keyboard-offset\)[^}]*max-height:/s.test(css), true);
 });
 
 test("internationalization, normalized station search, and gesture-safe haptics use shared utilities", () => {
-  assert.equal(/"src":"\.\/i18n\.js\?v=3\.0\.0-r5"/.test(html), true);
-  assert.equal(/"src":"\.\/haptics\.js\?v=2\.4\.1"/.test(html), true);
-  assert.equal(/"src":"\.\/app-runtime\.js\?v=3\.0\.0-r1"/.test(html), true);
-  assert.equal(/"src":"\.\/app-storage\.js\?v=2\.6\.1-r1"/.test(html), true);
-  assert.equal(/"src":"\.\/app-state\.js\?v=2\.6\.1-r1"/.test(html), true);
+  assert.equal(/"src":"\.\/i18n\.js\?v=3\.0\.0-r5&h=[0-9a-f]{16}"/.test(html), true);
+  assert.equal(/"src":"\.\/haptics\.js\?v=2\.4\.1&h=[0-9a-f]{16}"/.test(html), true);
+  assert.equal(/"src":"\.\/app-runtime\.js\?v=3\.0\.0-r1&h=[0-9a-f]{16}"/.test(html), true);
+  assert.equal(/"src":"\.\/app-storage\.js\?v=2\.6\.1-r1&h=[0-9a-f]{16}"/.test(html), true);
+  assert.equal(/"src":"\.\/app-state\.js\?v=2\.6\.1-r1&h=[0-9a-f]{16}"/.test(html), true);
   assert.equal(/const I18N = window\.ISTGAHYAB_I18N;/.test(app), true);
   assert.equal(/const HAPTICS = window\.ISTGAHYAB_HAPTICS;/.test(app), true);
   assert.equal(/const APP_RUNTIME = window\.ISTGAHYAB_APP_RUNTIME;/.test(app), true);
@@ -656,14 +658,9 @@ test("internationalization, normalized station search, and gesture-safe haptics 
   assert.equal(/I18N\.sanitizeSearchInput\(event\.target\.value\)/.test(app), true);
   assert.equal(/sandbox="allow-scripts allow-same-origin" referrerpolicy="strict-origin-when-cross-origin"/.test(app), true);
   assert.equal(/normalized\.searchIndex = i18n\.buildSearchIndex/.test(appDataSource), true);
-  assert.equal(/"\.\/i18n\.js\?v=3\.0\.0-r5"/.test(serviceWorker), true);
-  assert.equal(/"\.\/haptics\.js\?v=2\.4\.1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-runtime\.js\?v=3\.0\.0-r1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-storage\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-state\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-data\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-search\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
-  assert.equal(/"\.\/app-routing\.js\?v=2\.6\.1-r1"/.test(serviceWorker), true);
+  for (const asset of ["i18n.js?v=3.0.0-r5", "haptics.js?v=2.4.1", "app-runtime.js?v=3.0.0-r1", "app-storage.js?v=2.6.1-r1", "app-state.js?v=2.6.1-r1", "app-data.js?v=2.6.1-r1", "app-search.js?v=2.6.1-r1", "app-routing.js?v=2.6.1-r1"]) {
+    assert.equal(serviceWorker.includes(`"./${asset}&h=`), true);
+  }
 });
 
 test("security boundaries sanitize dynamic sinks and tolerate poisoned client storage", () => {

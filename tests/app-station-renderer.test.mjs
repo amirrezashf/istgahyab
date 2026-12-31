@@ -51,3 +51,15 @@ test("renders station detail cards and schedule markup without mutating the supp
   assert.match(card, /data-action="set-to-station"/);
   assert.equal(JSON.stringify({ detail, state: context.state }), before);
 });
+
+test("keeps route and save controls ahead of secondary details for a sparse station", () => {
+  const sparse = { ...station, name: "Khaghani", fa: "خاقانی", address: "", lines: [4], relations: [], facilities: [] };
+  const page = renderer.renderStationDetailPage(context, {
+    station: sparse, nearbyPlaces: [], facilities: [], schedules: [], maps: {}, intermodal: null,
+  });
+  assert.ok(page.indexOf('data-action="set-from-current"') < page.indexOf('class="station-facts"'));
+  assert.ok(page.indexOf('data-action="save-station-shortcut"') < page.indexOf('class="station-facts"'));
+  assert.doesNotMatch(page, /detail-map-links/);
+  assert.match(page, /station.locationMissing/);
+  assert.doesNotMatch(page, /detail-address/);
+});

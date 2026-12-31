@@ -45,7 +45,7 @@ test("Tehran schedule data declares its independent verification status", () => 
   assert.deepEqual(Object.keys(provenance.lines).sort(), ["1", "2", "3", "4", "5", "6", "7"]);
   for (const metadata of Object.values(provenance.lines)) {
     assert.equal(metadata.status, "unverified");
-    assert.match(metadata.file, /^other\/data-sources\/train_schedule_[1-7]\.json$/);
+    assert.match(metadata.file, /^source-data\/train_schedule_[1-7]\.json$/);
   }
 });
 

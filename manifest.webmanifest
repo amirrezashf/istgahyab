@@ -8,7 +8,7 @@
   "display": "standalone",
   "background_color": "#fff4e2",
   "theme_color": "#d97018",
-  "description": "ایستگاه یاب؛ مسیریاب قابل نصب و آفلاین مترو و BRT ایران.",
+  "description": "ایستگاه‌یاب؛ مسیریابی مترو و خطوط BRT تهران با دادهٔ ذخیره‌شده برای استفادهٔ آفلاین.",
   "icons": [
     {
       "src": "./assets/images/icons/icon-192.png",

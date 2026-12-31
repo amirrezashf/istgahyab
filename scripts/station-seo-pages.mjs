@@ -164,7 +164,9 @@ export function renderStationSeoPage({ city, station, stations }) {
     .slice(0, 6);
   const coordinates = getStationCoordinates(station);
   const title = `${stationType} ${stationName} | خطوط، آدرس و مسیریابی | ایستگاه یاب`;
-  const description = `اطلاعات ${stationType} ${stationName} در ${city.name}: خطوط عبوری، آدرس، امکانات ثبت‌شده و ورود مستقیم به مسیریاب ایستگاه یاب.`;
+  const description = station.legacyOnly
+    ? `شناسهٔ قدیمی ${stationType} ${stationName} در ${city.name}؛ وضعیت نگاشت آن به دادهٔ جدید در برنامه نمایش داده می‌شود.`
+    : `اطلاعات ${stationType} ${stationName} در ${city.name}: خطوط عبوری، آدرس، امکانات ثبت‌شده و ورود مستقیم به مسیریاب ایستگاه یاب.`;
   const stationEntityId = `${canonical}#station`;
   const schema = {
     "@context": "https://schema.org",
@@ -198,7 +200,7 @@ export function renderStationSeoPage({ city, station, stations }) {
       },
     ],
   };
-  const appUrl = `/?city=${encodeURIComponent(city.id)}&page=station&station=${encodeURIComponent(station.name)}`;
+  const appUrl = `/?city=${encodeURIComponent(city.id)}${city.type === "brt" ? "&mode=brt" : ""}&page=station&station=${encodeURIComponent(station.name)}`;
 
   return `${sharedHead({ title, description, canonical, schema })}
   <body>
@@ -208,16 +210,16 @@ export function renderStationSeoPage({ city, station, stations }) {
       <article class="card">
         <span class="eyebrow">${escapeHtml(stationType)} در ${escapeHtml(city.name)}</span>
         <h1>${escapeHtml(stationType)} ${escapeHtml(stationName)}</h1>
-        <p class="summary">اطلاعات ثبت‌شدهٔ این ایستگاه، خطوط عبوری و مسیرهای مرتبط را ببینید؛ سپس برای انتخاب مبدا یا مقصد وارد مسیریاب شوید.</p>
+        <p class="summary">${station.legacyOnly ? "این شناسه از شبکهٔ قدیمی حفظ شده است؛ برای دیدن نگاشت و وضعیت مسیریابی آن وارد برنامه شوید." : "اطلاعات ثبت‌شدهٔ این ایستگاه و خطوط عبوری را ببینید؛ سپس برای انتخاب مبدا یا مقصد وارد مسیریاب شوید."}</p>
         ${station.address ? `<h2>آدرس ایستگاه</h2><p class="address">${escapeHtml(station.address)}</p>` : ""}
         <h2>خطوط عبوری</h2>
         <ul class="chips">${lineLabels.length ? lineLabels.map((line) => `<li>${escapeHtml(line)}</li>`).join("") : "<li>اطلاعات خط در دسترس نیست</li>"}</ul>
         ${facilities.length ? `<h2>امکانات ثبت‌شده</h2><ul class="chips">${facilities.map((facility) => `<li>${escapeHtml(facility)}</li>`).join("")}</ul>` : ""}
         ${relatedStations.length ? `<h2>ایستگاه‌های مرتبط در مسیر</h2><div class="related">${relatedStations.map((item) => `<a href="${escapeHtml(getStationPath(city.id, item))}">${escapeHtml(getStationName(item))}</a>`).join("")}</div>` : ""}
-        <a class="cta" href="${escapeHtml(appUrl)}">مشاهدهٔ جزئیات و مسیریابی با این ایستگاه</a><p><a href="${escapeHtml(getRouteOriginPath(city.id, station))}">همهٔ مسیرهای قابل‌نمایش از ایستگاه ${escapeHtml(stationName)}</a></p>
+        <a class="cta" href="${escapeHtml(appUrl)}">مشاهدهٔ جزئیات ایستگاه در برنامه</a>${city.type === "brt" ? "" : `<p><a href="${escapeHtml(getRouteOriginPath(city.id, station))}">همهٔ مسیرهای قابل‌نمایش از ایستگاه ${escapeHtml(stationName)}</a></p>`}
       </article>
     </main>
-    <footer class="wrap">اطلاعات این صفحه از داده‌های ایستگاه یاب تهیه شده است. برای مشاهدهٔ وضعیت لحظه‌ای، برنامهٔ مسیریاب را باز کنید.</footer>
+    <footer class="wrap">${city.type === "brt" ? "دادهٔ BRT نسخهٔ ثابت است؛ ساعت فعالیت و وضعیت زنده را نشان نمی‌دهد." : "اطلاعات این صفحه از داده‌های ایستگاه یاب تهیه شده است. برای مشاهدهٔ وضعیت لحظه‌ای، برنامهٔ مسیریاب را باز کنید."}${coordinates && ["shiraz", "tabriz"].includes(city.id) ? ` مختصات ایستگاه از <a href="https://www.openstreetmap.org/copyright" style="color:inherit">OpenStreetMap</a> (ODbL) است.` : ""}</footer>
   </body>
 </html>`;
 }
@@ -386,7 +388,7 @@ export async function buildStationSeoPages() {
   const sitemapPages = [];
   const cityDirectories = [];
   const slugRegistry = new Set();
-  const cityFiles = (await readdir(CITY_DIRECTORY)).filter((file) => file.endsWith(".bundle.js")).sort();
+  const cityFiles = (await readdir(CITY_DIRECTORY)).filter((file) => file.endsWith(".bundle.js") && file !== "tehran-regular-bus.bundle.js").sort();
 
   for (const cityFile of cityFiles) {
     const cityId = cityFile.replace(/\.bundle\.js$/, "");
@@ -418,7 +420,7 @@ export async function buildStationSeoPages() {
     for (const line of lineNumbers) {
       const members = Object.values(stations).filter((station) => station.lines?.includes(line));
       const canonical = `${APP_ORIGIN}/stations/${cityKey}/line-${line}/`;
-      const title = `خط ${line} مترو ${city.name} | ایستگاه یاب`;
+      const title = `خط ${line} ${cityId === "tehran_bus" ? "BRT" : "مترو"} ${city.name} | ایستگاه یاب`;
       const schema = { "@context": "https://schema.org", "@type": "CollectionPage", name: title, url: canonical };
       await writeGeneratedFile(`${cityKey}/line-${line}/index.html`, `${sharedHead({ title, description: title, canonical, schema })}<body><main class="wrap"><article class="card"><h1>${escapeHtml(title)}</h1><ul>${members.map((station) => `<li><a href="${getStationPath(cityId, station)}">${escapeHtml(getStationName(station))}</a></li>`).join("")}</ul><a href="/stations/${cityKey}/">همه ایستگاه‌ها</a></article></main></body></html>`, files);
       sitemapPages.push({ url: canonical, priority: "0.7" });

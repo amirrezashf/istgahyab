@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 45_000;
 const REQUIRED_LOCALES = ["fa", "ar", "en", "tr", "x-default"];
 
 function normalizeUrl(value, baseUrl) {
@@ -207,6 +207,9 @@ async function fetchText(url) {
     });
     if (!response.ok) throw new Error(`${url} با HTTP ${response.status} پاسخ داد.`);
     return { text: await response.text(), response };
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(`${url}: timed out after ${DEFAULT_TIMEOUT_MS} ms`, { cause: error });
+    throw error;
   } finally {
     clearTimeout(timeout);
   }

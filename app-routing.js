@@ -45,6 +45,72 @@
     return null;
   }
 
+  // Every road edge comes from two consecutive source positions. State includes
+  // the boarded line and direction, so switching service is explicit at one code.
+  function findDirectedRoadRoute({ from, to, stationMap, stopBufferMinutes = 0, transferBufferMinutes = 0, transferWeight = 4.5 }) {
+    if (!stationMap?.[from] || !stationMap?.[to] || stationMap[from].legacyOnly || stationMap[to].legacyOnly) return null;
+    const heap = [];
+    const push = (value) => {
+      heap.push(value);
+      for (let index = heap.length - 1; index > 0;) {
+        const parent = Math.floor((index - 1) / 2);
+        if (heap[parent].cost <= heap[index].cost) break;
+        [heap[index], heap[parent]] = [heap[parent], heap[index]];
+        index = parent;
+      }
+    };
+    const pop = () => {
+      const first = heap[0];
+      const tail = heap.pop();
+      if (heap.length) {
+        heap[0] = tail;
+        for (let index = 0;;) {
+          const left = index * 2 + 1;
+          if (left >= heap.length) break;
+          const right = left + 1;
+          const child = right < heap.length && heap[right].cost < heap[left].cost ? right : left;
+          if (heap[index].cost <= heap[child].cost) break;
+          [heap[index], heap[child]] = [heap[child], heap[index]];
+          index = child;
+        }
+      }
+      return first;
+    };
+    const best = new Map();
+    const start = { station: from, line: null, direction: null, cost: 0, previous: null, edge: null };
+    push(start);
+    while (heap.length) {
+      const current = pop();
+      const key = `${current.station}|${current.line ?? ""}|${current.direction ?? ""}`;
+      if (best.get(key) !== undefined && best.get(key) <= current.cost) continue;
+      best.set(key, current.cost);
+      if (current.station === to) {
+        const path = [current.station];
+        const lines = [];
+        const directions = [];
+        const edges = [];
+        for (let step = current; step.previous; step = step.previous) {
+          path.push(step.previous.station);
+          lines.push(step.edge.line);
+          directions.push(step.edge.direction);
+          edges.push(step.edge);
+        }
+        return { station: to, line: current.line, cost: current.cost, path: path.reverse(), lines: lines.reverse(), directions: directions.reverse(), edges: edges.reverse() };
+      }
+      for (const edge of stationMap[current.station].directedEdges || []) {
+        if (!stationMap[edge.to] || !stationMap[edge.to].lines.includes(edge.line) || edge.nextOrder <= edge.order) continue;
+        if (!stationMap[current.station].lines.includes(edge.line)) continue;
+        const changing = current.line !== null && (current.line !== edge.line || current.direction !== edge.direction);
+        const cost = current.cost + 2.6 + stopBufferMinutes + (changing ? transferWeight + transferBufferMinutes : 0)
+          + ((current.line === null || changing) && edge.service === "night" ? 0.01 : 0);
+        const nextKey = `${edge.to}|${edge.line}|${edge.direction}`;
+        if (best.get(nextKey) !== undefined && best.get(nextKey) <= cost) continue;
+        push({ station: edge.to, line: edge.line, direction: edge.direction, cost, previous: current, edge });
+      }
+    }
+    return null;
+  }
+
   function getDirectionForSegment({ line, startName, endName, lineConfig, lines = {} }) {
     const config = lineConfig[line];
     const lineData = lines[line];
@@ -66,13 +132,14 @@
     return {
       line,
       lineName: config.name || String(line),
+      mode: config.type || "metro",
       color: getLineColor(line),
       direction: getDirectionForSegment({ line, startName: stations[0]?.name, endName: stations.at(-1)?.name, lineConfig, lines }),
       stations,
     };
   }
 
-  function buildRouteSegments({ path, lines: routeLines, stationMap, lineConfig, lineData = {}, getLineColor }) {
+  function buildRouteSegments({ path, lines: routeLines, directions = [], stationMap, lineConfig, lineData = {}, getLineColor }) {
     if (!path?.length || !routeLines?.length) return [];
     const segments = [];
     let currentLine = routeLines[0];
@@ -80,8 +147,9 @@
     for (let index = 0; index < routeLines.length; index += 1) {
       const line = routeLines[index];
       const nextStation = stationMap[path[index + 1]];
-      if (line !== currentLine) {
+      if (line !== currentLine || (directions.length && directions[index] !== directions[index - 1] && index > 0)) {
         segments.push(createSegment({ line: currentLine, stations: segmentStations, lineConfig, lines: lineData, getLineColor }));
+        if (directions.length) segments.at(-1).direction = directions[index - 1];
         currentLine = line;
         segmentStations = [stationMap[path[index]], nextStation];
       } else {
@@ -89,6 +157,7 @@
       }
     }
     segments.push(createSegment({ line: currentLine, stations: segmentStations, lineConfig, lines: lineData, getLineColor }));
+    if (directions.length) segments.at(-1).direction = directions.at(-1);
     return segments.map((segment, index) => ({
       ...segment,
       transferAt: segment.stations.at(-1)?.fa || "",
@@ -97,7 +166,7 @@
   }
 
   function buildRouteResult({ graphRoute, stationMap, lineConfig, lineData = {}, getLineColor, formatMinutes }) {
-    const segments = buildRouteSegments({ path: graphRoute.path, lines: graphRoute.lines, stationMap, lineConfig, lineData, getLineColor });
+    const segments = buildRouteSegments({ path: graphRoute.path, lines: graphRoute.lines, directions: graphRoute.directions, stationMap, lineConfig, lineData, getLineColor });
     const fallbackMinutes = getConservativeRouteMinutes(graphRoute.cost);
     return {
       path: graphRoute.path.map((name) => stationMap[name]),
@@ -151,16 +220,12 @@
       if (!neighbor) return;
       sharedLines(station, neighbor).forEach((line) => addEdge(`metro:${station.name}`, `metro:${neighborName}`, 1.75 + stopBufferMinutes, { mode: "metro", line }));
     }));
-    Object.values(busStations || {}).forEach((station) => (station.relations || []).forEach((neighborName) => {
-      const neighbor = busStations[neighborName];
-      if (!neighbor) return;
-      sharedLines(station, neighbor).forEach((line) => addEdge(`bus:${station.name}`, `bus:${neighborName}`, 2.6 + stopBufferMinutes, { mode: "bus", line }));
+    Object.values(busStations || {}).forEach((station) => (station.directedEdges || []).forEach((edge) => {
+      if (busStations[edge.to]) addEdge(`bus:${station.name}`, `bus:${edge.to}`, 2.6 + stopBufferMinutes,
+        { mode: "bus", line: edge.line, direction: edge.direction, order: edge.order });
     }));
-    [["Emam Hossein", "Imam Hossein"], ["Darvaze dowlat", "Darvazeh Dolat"], ["Ferdowsi", "Ferdowsi"], ["Chaharah-e Vali asr", "Meydan-e Hazrat Vali Asr"], ["Meydan-e Enghelab", "Meydan-e Enghelab-e Eslami"], ["Tohid", "Towhid"], ["Daneshgah-e Sharif", "Daneshgah-e Sharif"], ["Azadi", "Meydan-e Azadi"], ["Emam Khomeini", "Imam Khomeini"], ["Terminal-e Jonoob", "Payaneh Jonoub(Jonoub Terminal)"]]
-      .forEach(([busName, metroName]) => {
-        addEdge(`bus:${busName}`, `metro:${metroName}`, 6, { mode: "transfer" });
-        addEdge(`metro:${metroName}`, `bus:${busName}`, 6, { mode: "transfer" });
-      });
+    // No metro/BRT interchange is published until a source-backed transfer
+    // record identifies the actual boarding platforms.
     return graph;
   }
 
@@ -218,6 +283,7 @@
     getRouteTravelMinutes,
     getConservativeRouteMinutes,
     findShortestRoute,
+    findDirectedRoadRoute,
     getDirectionForSegment,
     createSegment,
     buildRouteSegments,

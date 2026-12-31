@@ -38,6 +38,8 @@
     }
 
     for (const item of candidates) {
+      const legacyTarget = data.legacyStationIds?.[item];
+      if (legacyTarget && data.stationMap?.[legacyTarget]) return legacyTarget;
       if (data.stationMap?.[item]) return item;
       const resolved = data.stationLookup?.get(normalizeStationLookupKey(item, i18n));
       if (resolved && data.stationMap?.[resolved]) return resolved;
@@ -101,6 +103,8 @@
     schedules = {},
     lineConfig = {},
     stationOverrides = {},
+    roadLines = null,
+    legacyStationIds = null,
     locale = "fa",
     i18n = global.ISTGAHYAB_I18N,
     getCoordinates = (lat, lon) => ({ lat, lon }),
@@ -120,7 +124,7 @@
       );
       const names = {
         fa: station.translations?.fa || station.name,
-        en: station.translations?.en || station.name,
+        en: station.translations?.en || (roadLines && station.translations?.fa ? "" : station.name),
         ar: station.translations?.ar,
         tr: station.translations?.tr,
       };
@@ -133,6 +137,8 @@
         latitude: coordinates ? Number(coordinates.lat) : null,
         longitude: coordinates ? Number(coordinates.lon) : null,
         relations: overrides.relations || station.relations || [],
+        directedEdges: station.directedEdges || [],
+        legacyOnly: Boolean(station.legacyOnly),
         colors: station.colors || [],
         raw: station,
       };
@@ -159,21 +165,38 @@
       return normalized;
     });
 
+    if (roadLines) {
+      const neighbors = new Map(Object.keys(stationMap).map((id) => [id, new Set()]));
+      for (const station of Object.values(stationMap)) for (const edge of station.directedEdges) {
+        neighbors.get(station.name)?.add(edge.to);
+        neighbors.get(edge.to)?.add(station.name);
+      }
+      for (const station of Object.values(stationMap)) station.connectionCount = neighbors.get(station.name)?.size || 0;
+    }
     const localeTag = i18n.getLocaleMeta(locale)?.tag || locale;
-    stationsList.sort((left, right) => left.fa.localeCompare(right.fa, localeTag));
-    const lines = Object.fromEntries(Object.entries(lineConfig).map(([lineNumber, config]) => {
+    const visibleStations = stationsList.filter((station) => !station.legacyOnly);
+    visibleStations.sort((left, right) => left.fa.localeCompare(right.fa, localeTag));
+    const lines = roadLines ? Object.fromEntries(Object.entries(roadLines).map(([number, line]) => [number, {
+      main: line.directions.forward.map((id) => stationMap[id]),
+      branch: line.directions.reverse.map((id) => stationMap[id]),
+      directions: line.directions,
+      category: line.category,
+      service: line.service,
+    }])) : Object.fromEntries(Object.entries(lineConfig).map(([lineNumber, config]) => {
       const line = Number(lineNumber);
       return [line, orderLineStations(line, config, stationMap, { i18n, locale })];
     }));
     return {
       stationMap,
       stationLookup,
-      stationsList,
+      stationsList: visibleStations,
+      roadLines,
+      legacyStationIds,
       // Source availability flags are snapshots, not a live-service feed. Keep
       // every published station selectable and let the route graph decide reachability.
-      activeStationsList: stationsList,
+      activeStationsList: visibleStations,
       lines,
-      interchangeStations: stationsList.filter((station) => station.lines.length > 1),
+      interchangeStations: visibleStations.filter((station) => station.lines.length > 1),
       places: Array.isArray(placesData) ? placesData : [],
       mapCoords,
       schedules,

@@ -53,8 +53,8 @@
       page,
       detailOrigin: page,
       requestedCity: params.get("city"),
-      routeFrom: page === "route" && from && to && from !== to ? from : null,
-      routeTo: page === "route" && from && to && from !== to ? to : null,
+      routeFrom: page === "route" && from !== to ? from : null,
+      routeTo: page === "route" && from !== to ? to : null,
     };
   }
 

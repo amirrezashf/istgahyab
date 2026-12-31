@@ -1,13 +1,12 @@
-import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
+import { downloadPinnedStations } from "./source-data-integrity.mjs";
 
 const execFileAsync = promisify(execFile);
 const repository = "https://github.com/mostafa-kheibary/tehran-metro-data";
 const repositoryGitUrl = `${repository}.git`;
-const dataUrl = "https://raw.githubusercontent.com/mostafa-kheibary/tehran-metro-data/main/data/stations.json";
-const sourceDirectory = new URL("../other/data-sources/", import.meta.url);
+const sourceDirectory = new URL("../source-data/", import.meta.url);
 const dataDirectory = new URL("../data/", import.meta.url);
 
 function parseWindowBundle(source, globalName) {
@@ -17,20 +16,6 @@ function parseWindowBundle(source, globalName) {
   return JSON.parse(source.slice(start + marker.length).trim().replace(/;\s*$/, ""));
 }
 
-function validateStations(stations) {
-  if (!stations || typeof stations !== "object" || Array.isArray(stations)) {
-    throw new Error("Tehran Metro source is not a station object.");
-  }
-  const names = Object.keys(stations);
-  if (names.length < 100) throw new Error(`Unexpected Tehran station count: ${names.length}.`);
-  for (const name of names) {
-    const station = stations[name];
-    if (!station || station.name !== name || !Array.isArray(station.lines) || !Array.isArray(station.relations)) {
-      throw new Error(`Invalid station record: ${name}.`);
-    }
-  }
-}
-
 async function getRevision() {
   const { stdout } = await execFileAsync("git", ["ls-remote", repositoryGitUrl, "refs/heads/main"]);
   const revision = stdout.trim().split(/\s+/)[0];
@@ -38,21 +23,14 @@ async function getRevision() {
   return revision;
 }
 
-const response = await fetch(dataUrl, { headers: { Accept: "application/json" } });
-if (!response.ok) throw new Error(`Unable to download Tehran Metro data: HTTP ${response.status}.`);
-
-const sourceText = await response.text();
-const stations = JSON.parse(sourceText);
-validateStations(stations);
-
-const [revision, existingBundleSource] = await Promise.all([
-  getRevision(),
-  readFile(new URL("data.bundle.js", sourceDirectory), "utf8"),
-]);
+const { revision, sourceBytes, stations, sha256 } = await downloadPinnedStations({
+  network: "tehran", repository, resolveRevision: getRevision,
+  fetchResponse: (url) => fetch(url, { headers: { Accept: "application/json" } }),
+});
+const existingBundleSource = await readFile(new URL("data.bundle.js", sourceDirectory), "utf8");
 const existingBundle = parseWindowBundle(existingBundleSource, "METRO_PLUS_DATA");
 const snapshot = { ...existingBundle, stations };
 const retrievedAt = new Date().toISOString();
-const sourceHash = createHash("sha256").update(sourceText).digest("hex");
 const provenance = {
   schemaVersion: 1,
   network: "tehran",
@@ -62,7 +40,7 @@ const provenance = {
     dataPath: "data/stations.json",
     revision,
     retrievedAt,
-    sha256: sourceHash,
+    sha256,
     license: "ODbL-1.0",
   },
   transformations: {
@@ -78,7 +56,7 @@ const provenance = {
 await Promise.all([
   // Keep the downloaded bytes intact so the recorded source checksum remains
   // independently reproducible from the checked-in snapshot.
-  writeFile(new URL("stations.json", sourceDirectory), sourceText),
+  writeFile(new URL("stations.json", sourceDirectory), sourceBytes),
   writeFile(new URL("data.bundle.js", sourceDirectory), `window.METRO_PLUS_DATA=${JSON.stringify(snapshot)};\n`),
   writeFile(new URL("tehran-data-provenance.json", dataDirectory), `${JSON.stringify(provenance, null, 2)}\n`),
 ]);

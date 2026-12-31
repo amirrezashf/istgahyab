@@ -252,7 +252,7 @@ function getRouteSchema({ canonical, title, path, city, from, to }) {
 function renderRouteVariant(route, city, title) {
   return `<section class="route-variant">
     <h2>${escapeHtml(title)}</h2>
-    <ul class="route-meta"><li>${route.totalStops} ایستگاه</li><li>${route.transferCount} تعویض خط</li><li>حدود ${formatMinutes(route.estimatedMinutes)}</li></ul>
+    <ul class="route-meta"><li>${route.totalStops} ایستگاه</li><li>${route.transferCount} تعویض خط</li>${city.type === "brt" ? "" : `<li>حدود ${formatMinutes(route.estimatedMinutes)}</li>`}</ul>
     <ol class="route-steps">${route.segments.map((segment) => {
       const names = segment.stations.map(getStationName);
       const lineLabel = city.type === "brt" ? `خط BRT ${segment.line}` : `خط مترو ${segment.line}`;
@@ -267,12 +267,14 @@ export function renderRouteSeoPage({ city, stations, from, to, fastest, fewest }
   const transport = getTransportLabel(city);
   const canonical = getRouteUrl(city.id, from, to);
   const title = `مسیریابی ${transport} از ${fromName} به ${toName} | ایستگاه یاب`;
-  const description = `مسیر ${transport} از ${fromName} به ${toName}: ${fastest.totalStops} ایستگاه، ${fastest.transferCount} تعویض خط و زمان تقریبی ${formatMinutes(fastest.estimatedMinutes)}.`;
+  const description = city.type === "brt"
+    ? `مسیر ثبت‌شدهٔ ${transport} از ${fromName} به ${toName}: ${fastest.totalStops} ایستگاه و ${fastest.transferCount} تعویض خط. زمان‌بندی و وضعیت زنده در دسترس نیست.`
+    : `مسیر ${transport} از ${fromName} به ${toName}: ${fastest.totalStops} ایستگاه، ${fastest.transferCount} تعویض خط و زمان تقریبی ${formatMinutes(fastest.estimatedMinutes)}.`;
   const schema = getRouteSchema({ canonical, title, path: fastest.path.map((name) => stations[name]), city, from, to });
   const appUrl = `/#route?${new URLSearchParams({ city: city.id, from: from.name, to: to.name }).toString()}`;
-  const fastestContent = renderRouteVariant(fastest, city, "سریع‌ترین مسیر پیشنهادی");
+  const fastestContent = renderRouteVariant(fastest, city, city.type === "brt" ? "مسیر پیشنهادی بر اساس دادهٔ ثبت‌شده" : "سریع‌ترین مسیر پیشنهادی");
   const fewestContent = isSameRoute(fastest, fewest)
-    ? `<section class="route-variant"><h2>مسیر با کمترین تعویض خط</h2><p class="summary">این گزینه با سریع‌ترین مسیر یکسان است و تعویض اضافه‌ای ندارد.</p></section>`
+    ? `<section class="route-variant"><h2>مسیر با کمترین تعویض خط</h2><p class="summary">${city.type === "brt" ? "این گزینه با مسیر پیشنهادی یکسان است و تعویض اضافه‌ای ندارد." : "این گزینه با سریع‌ترین مسیر یکسان است و تعویض اضافه‌ای ندارد."}</p></section>`
     : renderRouteVariant(fewest, city, "مسیر با کمترین تعویض خط");
 
   return pageShell({
@@ -284,7 +286,7 @@ export function renderRouteSeoPage({ city, stations, from, to, fastest, fewest }
     content: `<article class="card">
       <span class="eyebrow">${escapeHtml(transport)} ${escapeHtml(city.name)}</span>
       <h1>مسیریابی ${escapeHtml(transport)} از ${escapeHtml(fromName)} به ${escapeHtml(toName)}</h1>
-      <p class="summary">زمان این صفحه برآورد سفر در مسیر است و انتظار تا حرکت قطار را شامل نمی‌شود. در مسیریاب، در صورت وجود برنامه زمانی، انتظار حرکت و تعویض خط نیز به زمان کل اضافه می‌شود. زمان حرکت زنده در دسترس نیست.</p>
+      <p class="summary">${city.type === "brt" ? "این مسیر از ایستگاه‌ها و جهت حرکت ثبت‌شده ساخته شده است. زمان‌بندی، انتظار سرویس و وضعیت زنده در دسترس نیست؛ پیش از حرکت، سرویس فعال را بررسی کنید." : "زمان این صفحه برآورد سفر در مسیر است و انتظار تا حرکت قطار را شامل نمی‌شود. در مسیریاب، در صورت وجود برنامه زمانی، انتظار حرکت و تعویض خط نیز به زمان کل اضافه می‌شود. زمان حرکت زنده در دسترس نیست."}</p>
       ${fastestContent}
       ${fewestContent}
       <div class="related"><a href="${getStationPath(city.id, from)}">جزئیات ایستگاه ${escapeHtml(fromName)}</a><a href="${getStationPath(city.id, to)}">جزئیات ایستگاه ${escapeHtml(toName)}</a></div>
@@ -307,7 +309,7 @@ export function renderRouteDirectory({ cities }) {
   return pageShell({
     title, description, canonical, schema,
     breadcrumbs: `<a href="/">خانه</a> / مسیریابی بین ایستگاه‌ها`,
-    content: `<section class="card"><span class="eyebrow">مسیرهای ایستگاه به ایستگاه</span><h1>مسیریابی مترو و BRT بین ایستگاه‌ها</h1><p class="summary">شهر خود را انتخاب کنید تا مسیرهای قابل‌نمایش میان ایستگاه‌های آن را ببینید.</p><div class="related">${cities.map((city) => `<a href="${getRouteCityPath(city.id)}">${escapeHtml(`${getTransportLabel(city)} ${city.name}`)}<small>${city.routeCount.toLocaleString("fa-IR")} مسیر قابل‌نمایش</small></a>`).join("")}</div></section>`,
+    content: `<section class="card"><span class="eyebrow">مسیرهای ایستگاه به ایستگاه</span><h1>مسیریابی مترو و BRT بین ایستگاه‌ها</h1><p class="summary">شهر خود را انتخاب کنید تا مسیرهای قابل‌نمایش میان ایستگاه‌های آن را ببینید.</p><div class="related">${cities.map((city) => `<a href="${getRouteCityPath(city.id)}">${escapeHtml(`${getTransportLabel(city)} ${city.name}`)}<small>${city.type === "brt" ? "مسیریابی جهت‌دار در برنامه" : `${city.routeCount.toLocaleString("fa-IR")} مسیر قابل‌نمایش`}</small></a>`).join("")}</div></section>`,
   });
 }
 
@@ -315,13 +317,48 @@ export function renderCityRouteDirectory({ city, origins }) {
   const canonical = new URL(getRouteCityPath(city.id), APP_ORIGIN).toString();
   const transport = getTransportLabel(city);
   const title = `مسیریابی ${transport} ${city.name} بین ایستگاه‌ها | ایستگاه یاب`;
-  const description = `فهرست مسیرهای ${transport} ${city.name} از هر ایستگاه به مقصدهای قابل‌نمایش.`;
+  const description = city.type === "brt"
+    ? `مسیریابی جهت‌دار ${transport} ${city.name} بر پایهٔ ایستگاه‌ها و مسیرهای ثبت‌شده در برنامه.`
+    : `فهرست مسیرهای ${transport} ${city.name} از هر ایستگاه به مقصدهای قابل‌نمایش.`;
   const schema = { "@context": "https://schema.org", "@type": "CollectionPage", name: title, url: canonical };
   return pageShell({
     title, description, canonical, schema,
     breadcrumbs: `<a href="/">خانه</a> / <a href="${getRouteDirectoryPath()}">مسیریابی بین ایستگاه‌ها</a> / مسیرهای ${escapeHtml(city.name)}`,
-    content: `<section class="card"><span class="eyebrow">${escapeHtml(transport)} ${escapeHtml(city.name)}</span><h1>مسیرهای ${escapeHtml(transport)} ${escapeHtml(city.name)}</h1><p class="summary">ایستگاه مبدا را انتخاب کنید تا مقصدها و جزئیات مسیر را ببینید.</p><div class="related">${origins.map(({ station, routeCount }) => `<a href="${getRouteOriginPath(city.id, station)}">${escapeHtml(getStationName(station))}<small>${routeCount.toLocaleString("fa-IR")} مقصد قابل‌نمایش</small></a>`).join("")}</div></section>`,
+    content: city.type === "brt"
+      ? `<section class="card"><h1>مسیریابی BRT ${escapeHtml(city.name)}</h1><p class="summary">مسیرها با جهت حرکت و کد ایستگاه در برنامه محاسبه می‌شوند.</p><a class="cta" href="/?city=tehran_bus&amp;mode=brt&amp;page=route">باز کردن مسیریاب BRT</a></section>`
+      : `<section class="card"><span class="eyebrow">${escapeHtml(transport)} ${escapeHtml(city.name)}</span><h1>مسیرهای ${escapeHtml(transport)} ${escapeHtml(city.name)}</h1><p class="summary">ایستگاه مبدا را انتخاب کنید تا مقصدها و جزئیات مسیر را ببینید.</p><div class="related">${origins.map(({ station, routeCount }) => `<a href="${getRouteOriginPath(city.id, station)}">${escapeHtml(getStationName(station))}<small>${routeCount.toLocaleString("fa-IR")} مقصد قابل‌نمایش</small></a>`).join("")}</div></section>`,
   });
+}
+
+async function writeLegacyBrtRoutePages(files) {
+  const source = await readFile(new URL("../source-data/cities.bundle.js", import.meta.url), "utf8");
+  const marker = "window.METRO_PLUS_CITIES =";
+  const index = source.indexOf(marker);
+  if (index < 0) throw new Error("Missing legacy BRT source bundle");
+  const legacyStations = JSON.parse(source.slice(index + marker.length).trim().replace(/;\s*$/, "")).tehran_bus.stations;
+  const mapping = JSON.parse(await readFile(new URL("../data/tehran-brt-legacy-mapping.json", import.meta.url), "utf8")).mapping;
+  const ids = Object.keys(legacyStations);
+  if (ids.length !== 52 || ids.some((id) => !Object.hasOwn(mapping, id))) throw new Error("Incomplete legacy BRT route coverage");
+  const canonical = `${APP_ORIGIN}/routes/tehran-bus/`;
+  const compatPage = (title, body) => `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,follow"><link rel="canonical" href="${canonical}"><title>${escapeHtml(title)} | ایستگاه یاب</title></head><body><main><h1>${escapeHtml(title)}</h1><p>این نشانی قدیمی حفظ شده است. مسیریاب جدید جهت حرکت و کد ایستگاه را بررسی می‌کند.</p>${body}</main></body></html>`;
+  for (const fromId of ids) {
+    const from = legacyStations[fromId];
+    const destinations = ids.filter((toId) => toId !== fromId && findStaticRoute(legacyStations, "tehran_bus", fromId, toId, FASTEST_TRANSFER_WEIGHT));
+    if (!destinations.length) continue;
+    const originBody = mapping[fromId] === null
+      ? `<p>نگاشت این ایستگاه به دادهٔ جدید قطعی نیست.</p><a href="/?city=tehran_bus&amp;mode=brt&amp;page=station&amp;station=${encodeURIComponent(fromId)}">جزئیات شناسهٔ قدیمی</a>`
+      : `<ul>${destinations.map((toId) => `<li><a href="${escapeHtml(getRoutePath("tehran_bus", from, legacyStations[toId]))}">${escapeHtml(getStationName(legacyStations[toId]))}</a></li>`).join("")}</ul>`;
+    await writeGeneratedFile(`tehran-bus/${createStationSlug(fromId)}/index.html`, compatPage(`مسیرهای قدیمی از ${getStationName(from)}`, originBody), files);
+    for (const toId of destinations) {
+      const to = legacyStations[toId];
+      const supported = mapping[fromId] !== null && mapping[toId] !== null;
+      const appUrl = supported
+        ? `/?city=tehran_bus&mode=brt#route?${new URLSearchParams({ city: "tehran_bus", from: fromId, to: toId })}`
+        : `/?city=tehran_bus&mode=brt&page=station&station=${encodeURIComponent(mapping[fromId] === null ? fromId : toId)}`;
+      const body = `${supported ? "" : "<p>دست‌کم یکی از ایستگاه‌ها نگاشت قطعی ندارد.</p>"}<a href="${escapeHtml(appUrl)}">${supported ? "بررسی این مسیر در مسیریاب جدید" : "مشاهدهٔ جزئیات ایستگاه قدیمی"}</a>`;
+      await writeGeneratedFile(`tehran-bus/${createStationSlug(fromId)}-to-${createStationSlug(toId)}/index.html`, compatPage(`مسیر قدیمی ${getStationName(from)} به ${getStationName(to)}`, body), files);
+    }
+  }
 }
 
 export function renderOriginRouteDirectory({ city, from, destinations }) {
@@ -404,13 +441,21 @@ export async function buildRouteSeoPages() {
   const files = [];
   const sitemapPages = [];
   const cityDirectories = [];
-  const cityFiles = (await readdir(CITY_DIRECTORY)).filter((file) => file.endsWith(".bundle.js")).sort();
+  const cityFiles = (await readdir(CITY_DIRECTORY)).filter((file) => file.endsWith(".bundle.js") && file !== "tehran-regular-bus.bundle.js").sort();
 
   for (const cityFile of cityFiles) {
     const cityId = cityFile.replace(/\.bundle\.js$/, "");
     const city = { id: cityId, ...(CITY_META[cityId] || { name: cityId, type: "metro" }) };
     const cityData = parseCityBundle(await readFile(new URL(cityFile, CITY_DIRECTORY), "utf8"));
     const stations = cityData.stations || {};
+    if (cityId === "tehran_bus") {
+      await writeLegacyBrtRoutePages(files);
+      const cityFilePath = `${getCitySlug(cityId)}/index.html`;
+      await writeGeneratedFile(cityFilePath, renderCityRouteDirectory({ city, origins: [] }), files);
+      sitemapPages.push({ url: new URL(getRouteCityPath(cityId), APP_ORIGIN).toString(), priority: "0.8" });
+      cityDirectories.push({ ...city, routeCount: 0 });
+      continue;
+    }
     const stationList = Object.values(stations)
       .sort((left, right) => getStationName(left).localeCompare(getStationName(right), "fa"));
     const origins = [];

@@ -102,7 +102,7 @@ test("explains the evidence behind the displayed route time", async ({ page }) =
 test("shows a structured station summary and recorded amenities", async ({ page }) => {
   await openTehran(page, "/#station/Tajrish");
   await expect(page.locator(".station-facts")).toBeVisible();
-  await expect(page.locator(".station-facts-grid .station-fact")).toHaveCount(5);
+  await expect(page.locator(".station-facts-grid .station-fact")).toHaveCount(4);
   await expect(page.locator(".facility-grid")).toBeVisible();
 });
 
@@ -115,7 +115,28 @@ test("shows the bundled offline Esfahan network map without street-view", async 
 test("shows the bundled offline Shiraz network map without street-view", async ({ page }) => {
   await openCity(page, "shiraz");
   await expect(page.locator('.static-map-card img[src="./assets/images/optimized/shiraz-metro-map.webp"]')).toBeVisible();
+  await expect(page.locator(".static-map-card .section-caption")).toContainText("این تصویر قدیمی است");
   await expect(page.locator(".osm-map-card")).toHaveCount(0);
+});
+
+test("shows seven Shiraz line 2 stations and routes through Imam Hossein", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("istgahyab-city", "shiraz");
+    localStorage.setItem("istgahyab-locale-v1", "fa");
+    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+  });
+  await page.goto("/#lines");
+  await expect(page.locator('.line-option[data-line="2"]')).toBeVisible();
+  await page.locator('.line-option[data-line="2"]').click();
+  await expect(page.locator(".line-route-card .line-station-item")).toHaveCount(7);
+  await expect(page.locator(".line-station-item").first()).toContainText("قهرمانان");
+  await expect(page.locator(".line-station-item").last()).toContainText("امام حسین");
+
+  await page.goto(`/#route?from=${encodeURIComponent("شیراز-21")}&to=${encodeURIComponent("شیراز-20")}`);
+  await expect(page.locator("#viewRoot .route-card")).toBeVisible();
+  await page.locator('button[data-action="find-route"]').click();
+  await expect(page.locator(".journey-card")).toContainText("امام حسین");
+  await expect(page.locator(".route-overview .is-transfers .summary-value")).toHaveText("۱");
 });
 
 test("ranks normalized station matches before address matches and groups compact detail sections", async ({ page }) => {
@@ -134,6 +155,7 @@ test("ranks normalized station matches before address matches and groups compact
 test("keeps journey station content visually stable on hover", async ({ page }) => {
   await openTehran(page, "/#route?from=Tehranpars&to=Meydan-e%20Azadi");
   await requestRoute(page);
+  await page.locator(".journey-intermediate-toggle").first().click();
 
   const content = page.locator(".journey-station-content").nth(1);
   const before = await content.evaluate((node) => ({
@@ -190,6 +212,20 @@ test("calculates a transfer journey from connected Tehran timetable legs", async
 });
 
 test("keeps bounded versioned map, nearby-place, and timetable data in IndexedDB", async ({ page }) => {
+  await page.addInitScript(() => {
+    const RealDate = Date;
+    const fixedTime = new RealDate("2026-09-05T09:00:00").valueOf();
+    class FixedDate extends RealDate {
+      constructor(...args) {
+        super(...(args.length ? args : [fixedTime]));
+      }
+      static now() {
+        return fixedTime;
+      }
+    }
+    globalThis.Date = FixedDate;
+  });
+
   const getOfflineDataStats = () => page.evaluate(async () => new Promise((resolve, reject) => {
     const request = indexedDB.open("istgahyab-offline-data");
     request.onerror = () => reject(request.error);
@@ -337,7 +373,7 @@ test("uses the saved English locale for city onboarding and switches the documen
     localStorage.setItem("istgahyab-locale-v1", "en");
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Which city metro?" })).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByRole("heading", { name: "Choose a city" })).toBeVisible({ timeout: 8_000 });
   await page.getByRole("button", { name: "Tehran and Karaj" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
@@ -386,6 +422,95 @@ test("keeps the city from a shared hash route while a fresh visitor chooses only
   await expect(page.locator('button[data-action="pick-to"] strong')).toHaveText("Imam Hossein");
 });
 
+test("opens a direct station URL with working navigation after first-run language selection", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("istgahyab-city");
+    localStorage.removeItem("istgahyab-locale-v1");
+    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+  });
+  await page.goto("/?city=tehran&page=station&station=Tajrish");
+  await expect(page.locator(".language-picker")).toBeVisible({ timeout: 8_000 });
+  await page.locator('button[data-action="select-language"][data-locale="fa"]').click();
+
+  await expect(page.locator(".detail-hero .detail-title")).toHaveText("تجریش", { timeout: 8_000 });
+  await expect(page.locator("body")).not.toHaveClass(/city-picker-open|language-picker-open/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByLabel("منوی اصلی دسکتاپ").getByRole("link", { name: "ایستگاه‌ها" }).click();
+  await expect(page.locator(".station-directory")).toBeVisible();
+});
+
+test("opens the Esfahan line from its direct Lines URL without a line-selection step", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("istgahyab-locale-v1", "fa");
+    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+  });
+  await page.goto("/?city=esfahan&page=lines");
+  await expect(page.locator(".line-showcase-title")).toBeVisible({ timeout: 8_000 });
+  await expect(page.locator(".line-route-card").first()).toBeVisible();
+  await expect(page.locator(".line-selector-grid, .lines-empty-state")).toHaveCount(0);
+  await expect(page).toHaveURL(/\?city=esfahan&page=lines$/);
+});
+
+test("retries a city after a transient data-load failure", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("istgahyab-locale-v1", "fa");
+    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+  });
+  let attempts = 0;
+  await page.route("**/data/cities/esfahan.bundle.js*", (route) => {
+    attempts += 1;
+    return attempts === 1 ? route.abort("failed") : route.continue();
+  });
+
+  await page.goto("/");
+  const esfahan = page.locator('[data-action="select-city"][data-city="esfahan"]');
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(esfahan).toBeVisible();
+  await expect(page.locator(".page-loader")).toHaveCount(0);
+  await esfahan.click();
+  await expect(page.locator(".city-picker-error")).toBeVisible();
+  await expect(page.locator("#viewRoot")).not.toHaveClass(/is-loading-view/);
+  expect(attempts).toBe(1);
+
+  await esfahan.click();
+  await expect(page.locator(".route-card")).toBeVisible({ timeout: 8_000 });
+  expect(attempts).toBe(2);
+  await page.locator("#activeCityLabel").click();
+  await expect(page.locator(".city-picker-grid")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".city-picker-grid")).toBeVisible();
+  await page.locator('[data-action="select-city"][data-city="tehran"]').click();
+  await expect(page.locator(".route-card")).toBeVisible({ timeout: 8_000 });
+});
+
+test("keeps a direct city link recoverable when its first data load fails", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("istgahyab-locale-v1", "fa"));
+  let attempts = 0;
+  await page.route("**/data/cities/esfahan.bundle.js*", (route) => {
+    attempts += 1;
+    return attempts === 1 ? route.abort("failed") : route.continue();
+  });
+
+  await page.goto("/?city=esfahan&page=lines");
+  await expect(page.locator(".city-picker-error")).toBeVisible();
+  await page.locator('[data-action="select-city"][data-city="esfahan"]').click();
+  await expect(page.locator(".line-showcase")).toBeVisible({ timeout: 8_000 });
+  await expect(page).toHaveURL(/\?city=esfahan&page=lines$/);
+  expect(attempts).toBe(2);
+});
+
+test("keeps every city option reachable on a mobile first visit", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("istgahyab-locale-v1", "fa"));
+  await page.goto("/");
+  await expect(page.locator(".city-picker-grid .city-option")).toHaveCount(6);
+  await expect(page.locator(".bottom-nav")).toBeHidden();
+  await page.locator('[data-action="select-city"][data-city="tehran_bus"]').click();
+  await expect(page.locator(".route-card")).toBeVisible({ timeout: 8_000 });
+});
+
 test("opens crawlable language and section URLs without requiring stored preferences", async ({ page }) => {
   await page.goto("/?lang=en&city=tehran&page=stations");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -396,7 +521,7 @@ test("opens crawlable language and section URLs without requiring stored prefere
 
 test("uses history-based query URLs for internal navigation while keeping direct loading intact", async ({ page }) => {
   await openTehran(page);
-  await page.getByRole("button", { name: "ایستگاه‌ها" }).first().click();
+  await page.getByLabel("منوی اصلی دسکتاپ").getByRole("link", { name: "ایستگاه‌ها" }).click();
   await expect(page).toHaveURL(/\?city=tehran&page=stations$/);
   await expect(page.locator(".station-directory")).toBeVisible({ timeout: 8_000 });
 });
@@ -945,7 +1070,7 @@ test("aligns Persian release notes from the right without breaking LTR", async (
     await page.addInitScript((currentLocale) => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
-      localStorage.removeItem("istgahyab-seen-release");
+      localStorage.setItem("istgahyab-seen-release", "2.9.0");
     }, locale);
     await page.goto("/#route");
     await expect(page.locator("#releaseNotesModal")).toBeVisible({ timeout: 8_000 });
@@ -1144,10 +1269,10 @@ test.describe("desktop transit journeys", () => {
     await page.addInitScript(() => {
       localStorage.removeItem("istgahyab-city");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.removeItem("istgahyab-seen-release");
+      localStorage.setItem("istgahyab-seen-release", "2.9.0");
     });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "متروی کدام شهر؟" })).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByRole("heading", { name: "کدام شهر را انتخاب می‌کنید؟" })).toBeVisible({ timeout: 8_000 });
     await expect(page.locator("#releaseNotesModal")).toBeHidden();
     await page.getByRole("button", { name: "تهران و کرج" }).click();
     await expect(page.locator("#releaseNotesModal")).toBeVisible({ timeout: 8_000 });
@@ -1164,12 +1289,12 @@ test.describe("desktop transit journeys", () => {
     await lineFilters.getByRole("button", { name: "خط ۳" }).click();
     await expect(page.locator(".sheet-item")).toHaveCount(25);
     await expect(page.locator(".sheet-line-filter-row")).toHaveCSS("z-index", "3");
-    await page.getByRole("button", { name: /^خط ۳ قائم/ }).click();
+    await page.getByRole("button", { name: /^قائم خط ۳/ }).click();
     await expect(page.locator(".page-loader")).toHaveCount(0);
 
     await page.getByRole("button", { name: /انتخاب ایستگاه مقصد/ }).click();
     await lineFilters.getByRole("button", { name: "خط ۳" }).click();
-    await expect(page.getByRole("button", { name: /^خط ۳ قائم/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^قائم خط ۳/ })).toHaveCount(0);
     await page.locator(".sheet-item").filter({ hasText: "آزادگان" }).click();
     await expect(page.locator(".page-loader")).toHaveCount(0);
     await expect(page.locator(".journey-card")).toHaveCount(0);
@@ -1206,7 +1331,8 @@ test.describe("desktop transit journeys", () => {
     await expect(page.locator(".route-picker-primary").first()).toContainText("تهرانپارس");
 
     await page.locator(".route-picker-primary").nth(1).click();
-    await expect(page.locator(".sheet-saved-station").filter({ hasText: "تهرانپارس" })).toHaveCount(0);
+    await expect(page.locator(".sheet-saved-station").filter({ hasText: "تهرانپارس" })).toBeDisabled();
+    await expect(page.locator(".sheet-saved-station").filter({ hasText: "تهرانپارس" })).toContainText("همان مبدا");
     await expect(page.locator(".sheet-saved-station").filter({ hasText: "تجریش" })).toBeEnabled();
   });
 
@@ -1218,6 +1344,8 @@ test("keeps theme selection available during city onboarding and gives the sheet
   await page.goto("/");
   await expect(page.locator(".city-picker")).toBeVisible();
   await page.locator("#themeButton").click();
+  await expect(page.locator("#themeMenu")).toBeVisible();
+  await page.locator('#themeMenu [data-theme-choice="dark"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   await page.getByRole("button", { name: "تهران و کرج" }).click();
@@ -1255,6 +1383,23 @@ test("offers saved-station management from the origin and destination sheets", a
     await expect(page.getByRole("button", { name: "سرویس بهداشتی" })).toHaveClass(/is-active/);
     await expect(page.getByRole("button", { name: "آسانسور" })).not.toHaveClass(/is-active/);
 
+    const newFilters = [
+      { facility: "bicycleParking", present: "Gheytariyeh", absent: "Tajrish" },
+      { facility: "prayerRoom", present: "Tajrish", absent: "Namayeshgah-e Shahr-e Aftab" },
+      { facility: "cleanFood", present: "Tajrish", absent: "Shahid Sadr" },
+    ];
+    for (const { facility, present, absent } of newFilters) {
+      const button = page.locator(`.station-filter-button[data-facility="${facility}"]`);
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator('.station-filter-button[aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.locator(`#stationsList [data-station="${present}"]`).first()).toBeAttached();
+      await expect(page.locator(`#stationsList [data-station="${absent}"]`)).toHaveCount(0);
+    }
+    await page.locator('.station-filter-button[data-facility="cleanFood"]').click();
+    await expect(page.locator('.station-filter-button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('#stationsList [data-station="Shahid Sadr"]').first()).toBeAttached();
+
     await page.goto("/#station/Tehranpars");
     await expect(page.locator(".detail-overview-grid")).toHaveCount(0);
     await expect(page.locator(".detail-ribbon-text")).toHaveCount(0);
@@ -1287,7 +1432,7 @@ test("offers saved-station management from the origin and destination sheets", a
     await expect(page.locator(".route-history-meta")).toHaveCount(0);
     await page.locator(".sheet-panel button[data-close-sheet=\"true\"]").first().click();
 
-    await page.getByLabel("منوی اصلی دسکتاپ").getByRole("button", { name: "بیشتر" }).click();
+    await page.getByLabel("منوی اصلی دسکتاپ").getByRole("link", { name: "بیشتر" }).click();
     await expect(page.locator(".saved-stations-manager-card")).toContainText("تهرانپارس");
     await page.locator(".saved-stations-manager-card").getByRole("button", { name: "تغییر" }).first().click();
     await expect(page.getByRole("heading", { name: "انتخاب ایستگاه خانه" })).toBeVisible();
@@ -1345,6 +1490,15 @@ test("opens the language-first flow when browser storage is unavailable", async 
 
 test.describe("mobile station presentation", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("keeps all six facility filters usable without horizontal overflow", async ({ page }) => {
+    await openTehran(page, "/#stations");
+    const filters = page.locator(".station-filter-button");
+    await expect(filters).toHaveCount(6);
+    await filters.filter({ hasText: "پارکینگ دوچرخه" }).click();
+    await expect(filters.filter({ hasText: "پارکینگ دوچرخه" })).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 
   test("keeps the mobile header physically aligned in RTL", async ({ page }) => {
     await openTehran(page, "/#route");

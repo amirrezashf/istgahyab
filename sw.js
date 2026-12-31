@@ -1,31 +1,31 @@
-const CACHE_NAME = "istgahyab-v168";
+const CACHE_NAME = "istgahyab-v173-c0e5d45b0adb";
 const APP_ASSETS = [
   "./",
   "./index.html",
   "./robots.txt",
-  "./style.css?v=redesign-4",
-  "./redesign.css?v=redesign-55",
-  "./components.css?v=3.0.0-r2",
-  "./app-runtime.js?v=3.0.0-r1",
-  "./app-storage.js?v=2.6.1-r1",
-  "./app-state.js?v=2.6.1-r1",
-  "./app-data.js?v=2.6.1-r1",
-  "./app-search.js?v=2.6.1-r1",
-  "./app-routing.js?v=2.6.1-r1",
-  "./app-navigation.js?v=2.6.1-r1",
-  "./app-seo.js?v=3.0.0-r2",
-  "./app-directory-renderer.js?v=2.6.1-r1",
-  "./app-station-renderer.js?v=2.6.1-r1",
-  "./app-route-renderer.js?v=3.0.0-r2",
-  "./app-ui-controller.js?v=3.0.0-r1",
-  "./offline-data.js?v=2.5.1-r1",
-  "./route-timing.js?v=3.0.0-r2",
+  "./style.css?v=redesign-5",
+  "./redesign.css?v=redesign-56",
+  "./components.css?v=3.0.0-r12",
+  "./app-runtime.js?v=3.0.0-r1&h=870e95133e8b6428",
+  "./app-storage.js?v=2.6.1-r1&h=688f217a2280d657",
+  "./app-state.js?v=2.6.1-r1&h=b2b9b18b87a07fb3",
+  "./app-data.js?v=2.6.1-r1&h=9c28ccee4f40349c",
+  "./app-search.js?v=2.6.1-r1&h=0fc872a66b46d1d4",
+  "./app-routing.js?v=2.6.1-r1&h=1c6736e869bcb952",
+  "./app-navigation.js?v=2.6.1-r1&h=3f747b205703e7d5",
+  "./app-seo.js?v=3.0.0-r2&h=2496bf8f9d4ac06e",
+  "./app-directory-renderer.js?v=2.6.1-r1&h=266dd3dc4b9509f7",
+  "./app-station-renderer.js?v=2.6.1-r1&h=4d926c05ab491cc9",
+  "./app-route-renderer.js?v=3.0.0-r2&h=bcb851cd4629522b",
+  "./app-ui-controller.js?v=3.0.0-r1&h=994c606a44c3cc13",
+  "./offline-data.js?v=2.5.1-r1&h=a923cf5a34cad6b9",
+  "./route-timing.js?v=3.0.0-r2&h=7f37adc8c8a7a9ea",
   "./route-seo.css",
-  "./app.js?v=3.0.0-r8",
-  "./i18n.js?v=3.0.0-r5",
-  "./haptics.js?v=2.4.1",
+  "./app.js?v=3.0.0-r9&h=db9f8bf1e9f43fd2",
+  "./i18n.js?v=3.0.0-r5&h=ec05336cb5b65177",
+  "./haptics.js?v=2.4.1&h=b39fd731277e1714",
   "./manifest.webmanifest",
-  "./data/data-manifest.js?v=3.0.0-r1",
+  "./data/data-manifest.js?v=3.0.0-r1&h=470638431b2da328",
   "./data/mashhad-data-provenance.json",
   "./data/tehran-data-provenance.json",
   "./data/tehran-schedule-provenance.json",
@@ -42,14 +42,34 @@ const APP_ASSETS = [
   "./assets/fonts/fontawesome/css/all.min.css",
   "./assets/fonts/fontawesome/webfonts/fa-solid-900.woff2",
 ];
+const MAX_DYNAMIC_ENTRIES = 40;
+const MAX_DYNAMIC_BYTES = 8 * 1024 * 1024;
+
+async function trimDynamicCache(cache) {
+  const pinned = new Set(APP_ASSETS.map((asset) => new URL(asset, self.location).href));
+  const dynamic = (await cache.keys()).filter((request) => !pinned.has(request.url));
+  let bytes = 0;
+  for (let index = dynamic.length - 1; index >= 0; index -= 1) {
+    const request = dynamic[index];
+    const response = await cache.match(request);
+    const reported = Number(response?.headers.get("content-length"));
+    const size = Number.isFinite(reported) && reported > 0 ? reported : (await response?.arrayBuffer())?.byteLength || 0;
+    bytes += size;
+    if (dynamic.length - index > MAX_DYNAMIC_ENTRIES || bytes > MAX_DYNAMIC_BYTES) await cache.delete(request);
+  }
+}
 self.addEventListener("install", (event) => {
   event.waitUntil(
     // Keep the current worker in control until the user closes the app. This
     // avoids interrupting an active session with a forced reload on release.
     caches.open(CACHE_NAME).then(async (cache) => {
-      // Isolate failures so a missing optional response cannot abort installation.
+      // Do not activate an offline shell that is missing a boot script or stylesheet.
       const results = await Promise.allSettled(APP_ASSETS.map((asset) => cache.add(asset)));
-      if (results[1].status === "rejected") throw new Error("App shell unavailable");
+      const missingCoreAsset = results.some((result, index) =>
+        result.status === "rejected" &&
+        (APP_ASSETS[index] === "./index.html" || /\.(?:js|css)(?:\?|$)/.test(APP_ASSETS[index]))
+      );
+      if (missingCoreAsset) throw new Error("App shell unavailable");
     })
   );
 });
@@ -57,7 +77,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => /^istgahyab-v\d+$/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => /^istgahyab-v\d+(?:-[0-9a-f]{12})?$/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key)))
     ).then(() => self.clients.claim())
   );
 });
@@ -68,7 +88,10 @@ self.addEventListener("message", (event) => {
     .map((asset) => new URL(asset, self.location))
     .filter((url) => url.origin === self.location.origin && /^\/data\/(cities|schedules)\//.test(url.pathname));
   if (!assets.length) return;
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => Promise.all(assets.map((asset) => cache.add(asset)))));
+  event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
+    await Promise.all(assets.map((asset) => cache.add(asset)));
+    await trimDynamicCache(cache);
+  }));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -96,6 +119,7 @@ async function cacheResponse(request, response) {
   if (response.ok && response.type === "basic") {
     const cache = await caches.open(CACHE_NAME);
     await cache.put(request, response.clone());
+    await trimDynamicCache(cache);
   }
   return response;
 }
