@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { normalizeMashhadStations, verifySourceSnapshot } from "./source-data-integrity.mjs";
 
-const sourceDataDirectory = "other/data-sources";
+const sourceDataDirectory = "source-data";
 const outputFile = `${sourceDataDirectory}/cities.bundle.js`;
 
 function parseWindowBundle(source, globalName) {
@@ -10,41 +11,13 @@ function parseWindowBundle(source, globalName) {
   return JSON.parse(source.slice(start + marker.length).trim().replace(/;\s*$/, ""));
 }
 
-// The upstream graph uses object keys as relation IDs. Preserve those stable
-// IDs even when a displayed station name changes, then complete reverse links.
-function normalizeMashhadStations(stations) {
-  const normalized = Object.fromEntries(Object.entries(stations).map(([id, station]) => [id, {
-    ...station,
-    name: id,
-    relations: [...new Set((station.relations || []).filter((relatedId) => relatedId !== id && stations[relatedId]))],
-  }]));
-
-  Object.entries(normalized).forEach(([id, station]) => {
-    station.relations.forEach((relatedId) => {
-      if (!normalized[relatedId].relations.includes(id)) normalized[relatedId].relations.push(id);
-    });
-  });
-
-  const renamedStation = normalized["Shahid Shooshtari"];
-  if (renamedStation) {
-    renamedStation.searchAliases = [...new Set([
-      ...(renamedStation.searchAliases || []),
-      "Taleghani",
-      "طالقانی",
-      "شهید فرج الله شوشتری",
-      "شهید فرج‌الله شوشتری",
-    ])];
-  }
-
-  return normalized;
-}
-
-const [citiesSource, mashhadSource] = await Promise.all([
+const [citiesSource, mashhadSource, provenanceSource] = await Promise.all([
   readFile(outputFile, "utf8"),
   readFile(`${sourceDataDirectory}/mashhad-stations.json`, "utf8"),
+  readFile("data/mashhad-data-provenance.json", "utf8"),
 ]);
 const cities = parseWindowBundle(citiesSource, "METRO_PLUS_CITIES");
-const mashhadStations = JSON.parse(mashhadSource);
+const mashhadStations = verifySourceSnapshot(mashhadSource, JSON.parse(provenanceSource), "mashhad");
 
 cities.mashhad = {
   ...cities.mashhad,

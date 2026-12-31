@@ -5,7 +5,7 @@ import lighthouse from "lighthouse";
 import { launch } from "chrome-launcher";
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "..");
-const REPORT_DIRECTORY = resolve(PROJECT_ROOT, "other/lighthouse");
+const REPORT_DIRECTORY = resolve(PROJECT_ROOT, "reports/lighthouse");
 const SCORE_THRESHOLDS = {
   // The current all-city data bundle is intentionally offline-first and is measured on Lighthouse's mobile throttle.
   // Keep a regression floor here; code splitting the data bundle can raise this in a dedicated performance change.

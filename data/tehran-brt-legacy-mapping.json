@@ -1,0 +1,15 @@
+{
+  "sourceRevision": "41e970fd2ede9d9be55d99b84cf363dd36aa06a0",
+  "method": "Manual comparison of the two legacy line sequences with source lines 101 and 104; only unambiguous stop identities are mapped. Direction-specific source codes are retained.",
+  "mapping": {
+    "Chaharrah-e Tehranpars": "4117", "Dariush": "4024", "Khaghani": "4135", "Aboureyhan": "4137", "Ayat": "4141", "Pol": "4149", "Vahidiyeh": "4157", "Sabalan": "4159", "Forodgah": null, "Fathnaei": "3939", "Bou Ali": "3943", "Montazeri": "3947", "Emam Hossein": "3955", "Pol-e Choubi": "3971", "Shariati": "3963", "Darvaze dowlat": "3387", "Ferdowsi": "3381", "Chaharah-e Vali asr": "3373", "Daneshgah-e Tehran": "3367", "Meydan-e Enghelab": "3359", "Dr Gharib": "3351", "Navvab": "3442", "Behboudi": "4443", "Daneshgah-e Sharif": "4219", "Ostad moein": "4207", "Azadi": null, "Payaneh Azadi": "2942",
+    "Payaneh afshar": "1006", "Pomp-e benzin": "1095", "Namayeshgah": "1099", "Ati Saz": "1501", "Pol-e Modiriat": "1505", "Mollasadra": "1509", "Kooy-e nasr": "1513", "Bagherkhan": "1525", "Tohid": "1529", "Azadi4": "1533", "Jomhouri-orumie": null, "Azarbayjan": "4411", "Emam Khomeini": "4415", "Komeyl": "4579", "Safdari": "4421", "Pole Ghazvin": null, "Helal-e ahmar": "6417", "Robat Karim": "4789", "Pol-e Javadiyeh": "6249", "Ghalishoei": "6161", "Meydan-e Bahman": null, "Shahid Emami": "6194", "Shahid Rajaee": "6129", "Roghan Nabati": "6142", "Terminal-e Jonoob": "6317"
+  },
+  "unresolved": {
+    "Forodgah": "Legacy airport stop has no same-identity stop in source line 101.",
+    "Azadi": "Legacy location between Ostad Moein and terminal has no corresponding forward stop; reverse Azadi is a different boarding code.",
+    "Jomhouri-orumie": "Legacy name combines two distinct source stops on opposite directions.",
+    "Pole Ghazvin": "Legacy bridge name cannot be distinguished between source Qazvin and Beryanak stops.",
+    "Meydan-e Bahman": "The source has this name only on the forward platform, while the old sequence places it on the reverse journey."
+  }
+}

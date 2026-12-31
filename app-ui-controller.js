@@ -41,6 +41,14 @@
       origin.focus?.({ preventScroll: true });
       return;
     }
+    const returnAction = dialog.dataset?.returnFocusAction;
+    if (returnAction === "pick-from" || returnAction === "pick-to") {
+      const replacement = dom?.viewRoot?.querySelector?.(`[data-action="${returnAction}"]`);
+      if (replacement && !replacement.disabled) {
+        replacement.focus?.({ preventScroll: true });
+        return;
+      }
+    }
     dom?.viewRoot?.focus?.({ preventScroll: true });
   }
 

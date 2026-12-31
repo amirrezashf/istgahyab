@@ -13,15 +13,15 @@
     return `/stations/${citySlug}/${stationSlug || "station"}/`;
   }
 
-  function getPublicPageUrl({ page = "route", stationId = null, cityId = null, locale = "fa", domain }) {
-    if (page === "station" && stationId) {
+  function getPublicPageUrl({ page = "route", stationId = null, cityId = null, mode = null, locale = "fa", domain }) {
+    if (page === "station" && stationId && locale === "fa" && !(cityId === "tehran_bus" && (mode === "bus" || String(stationId).startsWith("bus:")))) {
       const url = new URL(`https://${domain}${getStationSeoPath(cityId, stationId)}`);
-      if (locale !== "fa") url.searchParams.set("lang", locale);
       return url.toString();
     }
     const url = new URL(`https://${domain}/`);
     if (locale && locale !== "fa") url.searchParams.set("lang", locale);
     if (cityId) url.searchParams.set("city", cityId);
+    if (cityId === "tehran_bus" && mode === "bus") url.searchParams.set("mode", "bus");
     if (page && page !== "route") url.searchParams.set("page", page);
     if (page === "station" && stationId) url.searchParams.set("station", stationId);
     return url.toString();
@@ -34,6 +34,7 @@
     cityId,
     cityName,
     cityConfig,
+    roadMode = "brt",
     appName,
     appDomain,
     locale,
@@ -42,7 +43,8 @@
     getCoordinates,
   }) {
     const isBusNetwork = cityConfig?.transport === "bus";
-    const stationType = isBusNetwork ? "ایستگاه BRT" : "ایستگاه مترو";
+    const isRegularBus = isBusNetwork && roadMode === "bus";
+    const stationType = isBusNetwork ? isRegularBus ? "ایستگاه اتوبوس" : "ایستگاه BRT" : "ایستگاه مترو";
     const pageMeta = {
       home: [`ایستگاه یاب | مسیریاب آفلاین مترو ${cityName}`, `مسیریاب فارسی و آفلاین مترو ${cityName} برای پیدا کردن سریع‌ترین مسیر بین ایستگاه‌ها.`],
       route: [`مسیریاب مترو ${cityName} | کوتاه‌ترین مسیر با ایستگاه یاب`, `مبدا و مقصد را انتخاب کن تا کوتاه‌ترین مسیر مترو ${cityName}، ایستگاه‌ها و تعویض خط‌ها را ببینی.`],
@@ -62,21 +64,40 @@
       ar: { stations: "محطات المترو", lines: "خطوط المترو", map: "خريطة المترو", more: "حول التطبيق والمساعدة", station: "محطة", brand: "إیستگاه یاب" },
       tr: { stations: "Metro istasyonları", lines: "Metro hatları", map: "Metro haritası", more: "Hakkında ve yardım", station: "İstasyon", brand: "Istgahyab" },
     }[locale];
+    const roadLabels = {
+      fa: { city: "تهران", bus: "اتوبوس عادی", brt: "BRT", route: "مسیریاب", stations: "ایستگاه‌ها", lines: "خطوط", map: "نقشه", more: "راهنما و تنظیمات", station: "ایستگاه", brand: "ایستگاه یاب", description: "مرور خطوط، ایستگاه‌ها و مسیرهای ثبت‌شدهٔ {{service}} تهران؛ بدون اطلاعات زندهٔ سرویس." },
+      ar: { city: "طهران", bus: "الحافلات العادية", brt: "BRT", route: "مخطط مسارات", stations: "مواقف", lines: "خطوط", map: "خريطة", more: "المساعدة والإعدادات", station: "موقف", brand: "دليل المحطة", description: "تصفح خطوط ومواقف ومسارات {{service}} المسجلة في طهران، دون بيانات خدمة مباشرة." },
+      en: { city: "Tehran", bus: "regular bus", brt: "BRT", route: "Route planner", stations: "Stops", lines: "Lines", map: "Map", more: "Help and settings", station: "Stop", brand: "Istgahyab", description: "Browse recorded Tehran {{service}} lines, stops and routes. Live service information is unavailable." },
+      tr: { city: "Tahran", bus: "normal otobüs", brt: "BRT", route: "rota planlayıcısı", stations: "durakları", lines: "hatları", map: "haritası", more: "yardım ve ayarlar", station: "Durak", brand: "İstasyon Bul", description: "Tahran'daki kayıtlı {{service}} hatlarını, duraklarını ve rotalarını inceleyin. Canlı sefer bilgisi yoktur." },
+    }[locale] || null;
     const stationName = station?.translations?.[locale] || station?.names?.[locale] || station?.fa;
-    const title = labels && station ? `${stationName} | ${labels.station} ${cityName} | ${labels.brand}` :
+    const roadService = isRegularBus ? roadLabels?.bus : roadLabels?.brt;
+    const roadCity = roadLabels?.city || cityName;
+    const roadPage = roadLabels?.[currentPage] || roadLabels?.route;
+    const roadTitle = locale === "en"
+      ? station ? `${stationName} | ${roadCity} ${roadService} stop` : `${roadCity} ${roadService} ${roadPage.toLowerCase()}`
+      : locale === "tr"
+        ? station ? `${stationName} | ${roadCity} ${roadService} durağı` : `${roadCity} ${roadService} ${roadPage.toLocaleLowerCase("tr")}`
+        : locale === "ar"
+          ? station ? `موقف ${stationName} على ${roadService} في ${roadCity}` : `${roadPage} ${roadService} في ${roadCity}`
+          : station ? `ایستگاه ${roadService} ${stationName} در ${roadCity}` : `${roadPage} ${roadService} ${roadCity}`;
+    const title = isBusNetwork && roadLabels
+      ? `${roadTitle} | ${roadLabels.brand}` : labels && station ? `${stationName} | ${labels.station} ${cityName} | ${labels.brand}` :
       labels?.[currentPage] ? `${labels[currentPage]} | ${cityName} | ${labels.brand}` :
       station ? `${station.fa} | ${stationType} ${cityName} | ایستگاه یاب` : locale !== "fa" && localized && currentPage === "route" ? localized.route : fallback[0];
-    const description = !station && locale !== "fa" && localized && currentPage === "route" ? localized.description : station
+    const description = isBusNetwork && roadLabels ? `${station ? `${stationName}. ` : ""}${roadLabels.description.replace("{{service}}", roadService)}` : !station && locale !== "fa" && localized && currentPage === "route" ? localized.description : station
       ? `اطلاعات ${stationType} ${station.fa}، خطوط عبوری، ایستگاه‌های مرتبط، مکان‌های نزدیک و مسیریابی در ایستگاه یاب.`
       : fallback[1];
-    const publicPageUrl = getPublicPageUrl({ page: currentPage, stationId: detailStation, cityId, locale, domain: appDomain });
+    const publicPageUrl = getPublicPageUrl({ page: currentPage, stationId: detailStation, cityId, mode: roadMode, locale, domain: appDomain });
+    const alternateUrls = Object.fromEntries(["fa", "ar", "en", "tr"].map((language) => [language, getPublicPageUrl({ page: currentPage, stationId: detailStation, cityId, mode: roadMode, locale: language, domain: appDomain })]));
+    alternateUrls["x-default"] = alternateUrls.fa;
     const coordinates = station ? getCoordinates?.(station.latitude, station.longitude) : null;
     const pageEntity = station
       ? {
           "@type": isBusNetwork ? "BusStation" : "TrainStation",
-          name: `${stationType} ${station.fa}`,
+          name: isBusNetwork && roadLabels ? `${roadLabels.station} ${stationName}` : `${stationType} ${station.fa}`,
           url: publicPageUrl,
-          address: station.address || `${cityName}، ایران`,
+          address: station.address || `${isBusNetwork ? roadCity : cityName}، ایران`,
           geo: coordinates ? { "@type": "GeoCoordinates", latitude: coordinates.lat, longitude: coordinates.lon } : undefined,
         }
       : {
@@ -92,6 +113,7 @@
       title,
       description,
       publicPageUrl,
+      alternateUrls,
       jsonLd: {
         "@context": "https://schema.org",
         "@graph": [
@@ -99,7 +121,7 @@
           {
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: appLabel, item: getPublicPageUrl({ page: "route", cityId, locale, domain: appDomain }) },
+              { "@type": "ListItem", position: 1, name: appLabel, item: getPublicPageUrl({ page: "route", cityId, mode: roadMode, locale, domain: appDomain }) },
               ...(currentPage !== "route" ? [{ "@type": "ListItem", position: 2, name: title, item: publicPageUrl }] : []),
             ],
           },
@@ -128,11 +150,9 @@
     setMetaContent(documentRef, 'meta[name="twitter:description"]', pageSeo.description);
     setLinkHref(documentRef, 'link[rel="canonical"]', pageSeo.publicPageUrl);
     documentRef.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => {
-      const url = new URL(pageSeo.publicPageUrl);
       const language = link.getAttribute("hreflang");
-      if (language === "fa" || language === "x-default") url.searchParams.delete("lang");
-      else url.searchParams.set("lang", language);
-      link.setAttribute("href", url.toString());
+      const href = pageSeo.alternateUrls?.[language];
+      if (href) link.setAttribute("href", href);
     });
     setMetaContent(documentRef, 'meta[property="og:url"]', pageSeo.publicPageUrl);
     let script = documentRef.getElementById("pageStructuredData");

@@ -46,3 +46,16 @@ test("static route SEO pages include source-marked stations", () => {
 
   assert.deepEqual(findStaticRoute(sourceMarkedNetwork, "mashhad", "A", "C").path, ["A", "B", "C"]);
 });
+
+test("BRT public route pages do not present estimated times or train-only instructions", () => {
+  const brtCity = { id: "tehran_bus", name: "تهران", type: "brt" };
+  const brtStations = {
+    A: { name: "A", translations: { fa: "الف" }, lines: [1], relations: ["B"] },
+    B: { name: "B", translations: { fa: "ب" }, lines: [1], relations: ["A"] },
+  };
+  const route = findStaticRoute(brtStations, "tehran_bus", "A", "B");
+  const html = renderRouteSeoPage({ city: brtCity, stations: brtStations, from: brtStations.A, to: brtStations.B, fastest: route, fewest: route });
+  assert.match(html, /مسیر پیشنهادی بر اساس دادهٔ ثبت‌شده/);
+  assert.match(html, /زمان‌بندی و وضعیت زنده در دسترس نیست/);
+  assert.doesNotMatch(html, /سریع‌ترین مسیر|زمان تقریبی|انتظار تا حرکت قطار|حدود \d+ دقیقه/);
+});

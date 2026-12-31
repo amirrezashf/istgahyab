@@ -31,6 +31,9 @@ let lineConfig = tehranLineConfig;
 const lazyDataLoads = new Map();
 const lazyDataFailures = new Set();
 const cityOfflineSyncs = new Map();
+let pendingStartupCityId = null;
+let citySelectionId = 0;
+let roadModeSelectionId = 0;
 
 function getDirectoryRendererContext() {
   return {
@@ -48,7 +51,12 @@ function getDirectoryRendererContext() {
     getLineColor,
     countUniqueLineStations,
     toFaDigits,
+    busCatalogCopy: getBusCatalogCopy(),
   };
+}
+
+function localizeAppTree(root) {
+  I18N.localizeTree(root, { preserveSourceNames: state.preservedRoadStopNames });
 }
 
 function getStationRendererContext() {
@@ -60,6 +68,8 @@ function getStationRendererContext() {
     escapeHtml,
     getLineColor,
     renderLineBadges,
+    getLocalizedStationName,
+    getStationAddress,
     getLocalizedSourceText,
     toFaDigits,
   };
@@ -110,12 +120,16 @@ const state = APP_STATE.createInitialAppState({
   hapticsEnabled: HAPTICS.isEnabled(),
   online: navigator.onLine,
 });
+state.roadMode = STARTUP_PARAMS.get("mode") === "bus" || /bus%3A/i.test(location.hash) ? "bus" : "brt";
+state.regularBusLoadError = false;
+state.lineSearchQuery = "";
 const stationDataOverrides = APP_STATE.STATION_DATA_OVERRIDES;
 
 const dom = {
   viewRoot: document.getElementById("viewRoot"),
   backButton: document.getElementById("backButton"),
   themeButton: document.getElementById("themeButton"),
+  themeMenu: document.getElementById("themeMenu"),
   activeCityLabel: document.getElementById("activeCityLabel"),
   installButton: document.getElementById("installButton"),
   pickerSheet: document.getElementById("pickerSheet"),
@@ -123,6 +137,10 @@ const dom = {
   routeChoiceList: document.getElementById("routeChoiceList"),
   sheetTitle: document.getElementById("sheetTitle"),
   sheetSearchInput: document.getElementById("sheetSearchInput"),
+  sheetSearchLabel: document.getElementById("sheetSearchLabel"),
+  sheetSavedStations: document.getElementById("sheetSavedStations"),
+  sheetFilterGroup: document.getElementById("sheetFilterGroup"),
+  sheetLineFiltersLabel: document.getElementById("sheetLineFiltersLabel"),
   sheetLineFilters: document.getElementById("sheetLineFilters"),
   sheetList: document.getElementById("sheetList"),
   sheetResultsStatus: document.getElementById("sheetResultsStatus"),
@@ -209,11 +227,30 @@ async function init() {
     if (!state.locale) {
       renderLanguagePicker();
     } else if (state.cityId && CITY_CONFIG[state.cityId]) {
-      await ensureCityData(state.cityId);
-      if (!activateCity(state.cityId, { persist: false })) throw new Error("missing city data");
-      restoreRouteFromHash();
-      queueReleaseNotes();
-      requestRender({ withLoader: true, force: true });
+      let cityReady = false;
+      try {
+        await ensureCityData(state.cityId);
+        if (state.cityId === "tehran_bus" && state.roadMode === "bus") {
+          try { await ensureRegularBusData(); }
+          catch (error) {
+            console.warn("Regular bus data load failed", error);
+            state.regularBusLoadError = true;
+            state.roadMode = "brt";
+          }
+        }
+        cityReady = activateCity(state.cityId, { persist: false });
+        if (!cityReady) throw new Error(`City data is unavailable: ${state.cityId}`);
+      } catch (error) {
+        console.warn("City data load failed", error);
+        pendingStartupCityId = state.cityId;
+        renderCityPicker({ loadError: true });
+      }
+      if (cityReady) {
+        document.body.classList.remove("city-picker-open", "language-picker-open");
+        restoreRouteFromHash();
+        queueReleaseNotes();
+        requestRender();
+      }
     } else {
       renderCityPicker();
     }
@@ -252,8 +289,10 @@ function rememberLazyAsset(source) {
     .catch(() => {});
 }
 
-function loadTrustedDataScript(key, entry) {
-  if (!entry?.src || !entry?.integrity || lazyDataFailures.has(key)) return Promise.reject(new Error(`Missing lazy data entry: ${key}`));
+function loadTrustedDataScript(key, entry, { retryFailed = false } = {}) {
+  if (!entry?.src || !entry?.integrity) return Promise.reject(new Error(`Missing lazy data entry: ${key}`));
+  if (retryFailed) lazyDataFailures.delete(key);
+  if (lazyDataFailures.has(key)) return Promise.reject(new Error(`Previous lazy data load failed: ${key}`));
   if (lazyDataLoads.has(key)) return lazyDataLoads.get(key);
 
   const promise = new Promise((resolve, reject) => {
@@ -264,11 +303,21 @@ function loadTrustedDataScript(key, entry) {
       script.integrity = entry.integrity;
       script.crossOrigin = "anonymous";
     }
-    script.onload = () => {
-      rememberLazyAsset(entry.src);
-      resolve();
-    };
-    script.onerror = () => reject(new Error(`Unable to load lazy data: ${key}`));
+    const timeout = window.setTimeout(() => finish(new Error(`Timed out loading lazy data: ${key}`)), 20_000);
+    function finish(error) {
+      window.clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (error) {
+        script.remove();
+        reject(error);
+      } else {
+        rememberLazyAsset(entry.src);
+        resolve();
+      }
+    }
+    script.onload = () => finish();
+    script.onerror = () => finish(new Error(`Unable to load lazy data: ${key}`));
     document.head.appendChild(script);
   }).catch((error) => {
     lazyDataFailures.add(key);
@@ -279,16 +328,45 @@ function loadTrustedDataScript(key, entry) {
   return promise;
 }
 
-async function ensureCityData(cityId) {
+async function ensureCityData(cityId, { retryFailedLoad = false } = {}) {
   if (!CITY_CONFIG[cityId]) return null;
   if (getCityData(cityId)) {
-    await syncCityOfflineDetails(cityId, getCityData(cityId));
+    void syncCityOfflineDetails(cityId, getCityData(cityId));
     return getCityData(cityId);
   }
-  await loadTrustedDataScript(`city:${cityId}`, DATA_MANIFEST.cities[cityId]);
+  await loadTrustedDataScript(`city:${cityId}`, DATA_MANIFEST.cities[cityId], { retryFailed: retryFailedLoad });
   const cityData = getCityData(cityId);
-  await syncCityOfflineDetails(cityId, cityData);
+  if (!cityData) throw new Error(`City data was not registered: ${cityId}`);
+  void syncCityOfflineDetails(cityId, cityData);
   return cityData;
+}
+
+async function ensureRegularBusData({ retryFailedLoad = false } = {}) {
+  if (window.METRO_PLUS_REGULAR_BUS_DATA) return window.METRO_PLUS_REGULAR_BUS_DATA;
+  if (!navigator.onLine && "caches" in window && DATA_MANIFEST.regularBus?.src) {
+    const requestUrl = new URL(DATA_MANIFEST.regularBus.src, location.href);
+    if (!await caches.match(requestUrl)) throw new Error("Regular bus data is not cached for offline use");
+  }
+  await loadTrustedDataScript("regular-bus", DATA_MANIFEST.regularBus, { retryFailed: retryFailedLoad });
+  if (!window.METRO_PLUS_REGULAR_BUS_DATA) throw new Error("Regular bus data was not registered");
+  return window.METRO_PLUS_REGULAR_BUS_DATA;
+}
+
+function getRoadCityData(cityData, cityId) {
+  const regular = window.METRO_PLUS_REGULAR_BUS_DATA;
+  if (!cityData || !regular || cityId !== "tehran_bus" || state.roadMode !== "bus") return cityData;
+  const stations = { ...cityData.stations };
+  for (const [id, station] of Object.entries(regular.stations)) {
+    const existing = stations[id];
+    stations[id] = existing ? { ...existing,
+      lines: [...new Set([...existing.lines, ...station.lines])],
+      directedEdges: [...existing.directedEdges, ...station.directedEdges],
+    } : station;
+  }
+  const sharedBusIds = Object.keys(regular.stations).filter((id) => id.startsWith("brt:"));
+  return { ...cityData, stations, roadLines: { ...cityData.roadLines, ...regular.roadLines },
+    legacyStationIds: { ...cityData.legacyStationIds,
+      ...Object.fromEntries(sharedBusIds.map((id) => [`bus:${id.slice(4)}`, id])) } };
 }
 
 /** Stores only bounded map coordinates and nearby places, never the station graph. */
@@ -391,18 +469,25 @@ function installGlobalErrorBoundary() {
 }
 
 function activateCity(cityId, { persist = true, preserveRoute = false } = {}) {
-  const cityData = getCityData(cityId);
+  const cityData = getRoadCityData(getCityData(cityId), cityId);
   if (!cityData || !CITY_CONFIG[cityId]) return false;
   const routeSnapshot = preserveRoute ? { from: state.routeFrom, to: state.routeTo, requested: state.routeRequested } : null;
   state.cityId = cityId;
   document.documentElement.dataset.transport = CITY_CONFIG[cityId].transport || "metro";
   if (persist) safeStorageSet(CITY_STORAGE_KEY, cityId);
-  lineConfig = cityId === "tehran" ? createLocalizedTehranLineConfig() : createLineConfig(cityData.stations);
-  state.data = buildDataModel(cityData.stations, cityData.places || [], cityData.mapCoords || {}, cityData.schedules || {});
+  lineConfig = cityId === "tehran" ? createLocalizedTehranLineConfig()
+    : cityId === "tehran_bus" ? createBrtLineConfig(cityData) : createLineConfig(cityData.stations);
+  state.data = buildDataModel(cityData.stations, cityData.places || [], cityData.mapCoords || {}, cityData.schedules || {}, cityData);
+  state.preservedRoadStopNames = cityId === "tehran_bus"
+    ? new Set(state.data.stationsList.map((station) => station.names.fa).filter(Boolean)) : null;
   state.routeFrom = null; state.routeTo = null; state.routeRequested = false; state.routeResult = null; state.routeAlternative = null; state.routeFeedback = null;
   state.stationFacilityFilter = null;
+  state.nearbyRequestId += 1;
+  state.nearbyStatus = "idle";
+  state.nearbyStations = [];
   stopDestinationAlert();
   state.selectedLine = null; state.linesPreselected = false; state.detailStation = null;
+  state.lineSearchQuery = "";
   state.mapZoom = 1;
   state.recentStations = normalizeStoredStationKeys(readCityScopedJson(RECENTS_STORAGE_KEY, cityId, []));
   state.routeHistory = readCityScopedJson(ROUTE_HISTORY_STORAGE_KEY, cityId, [])
@@ -485,11 +570,53 @@ function createLineConfig(stationsData) {
     const nodes = stations.filter((station) => station.lines?.includes(line));
     const nodeNames = new Set(nodes.map((station) => station.name));
     const endpoints = nodes.filter((station) => station.relations.filter((name) => nodeNames.has(name)).length <= 1);
-    const start = endpoints[0] || nodes[0];
-    const end = endpoints[1] || nodes[nodes.length - 1] || start;
+    const start = state.cityId === "shiraz" && line === 2
+      ? endpoints.find((station) => station.translations?.fa === "قهرمانان") || endpoints[0] || nodes[0]
+      : endpoints[0] || nodes[0];
+    const end = endpoints.find((station) => station !== start) || nodes[nodes.length - 1] || start;
     const color = nodes.find((station) => station.colors?.length)?.colors?.[Math.max(0, (nodes.find((station) => station.colors?.length)?.lines || []).indexOf(line))] || "#f08a24";
     return [line, { color, darkColor: color, name: getLineLabel(line), endpoints: [start?.name, end?.name], endpointsFa: [getLocalizedStationName(start), getLocalizedStationName(end)] }];
   }));
+}
+
+function createBrtLineConfig(cityData) {
+  return Object.fromEntries(Object.entries(cityData.roadLines || {}).map(([number, line]) => {
+    const forward = line.directions.forward || [];
+    const reverse = line.directions.reverse || [];
+    const first = cityData.stations[forward[0] || reverse.at(-1)];
+    const last = cityData.stations[forward.at(-1) || reverse[0]];
+    return [number, {
+      color: line.type === "bus" ? "#b45309" : "#7c3aed", darkColor: line.type === "bus" ? "#ffbd82" : "#c4b5fd",
+      name: line.type === "bus" ? `${getLineLabel(number)} · ${getBusCategoryLabel(line.category)}` : `${getLineLabel(number)} · ${getBrtCategoryLabel(line.category)}`,
+      endpoints: [first?.name, last?.name],
+      endpointsFa: [getLocalizedStationName(first), getLocalizedStationName(last)],
+      type: line.type, category: line.category, service: line.service,
+    }];
+  }));
+}
+
+function getRegularBusLabel() {
+  return ({ fa: "اتوبوس عادی", ar: "حافلة عادية", en: "Regular bus", tr: "Normal otobüs" })[state.locale] || "اتوبوس عادی";
+}
+
+function getBusCategoryLabel(category) {
+  const copy = {
+    fa: { regular: "اتوبوس عادی", feeder: "اتوبوس تغذیه‌کننده", express: "اتوبوس سریع", special: "اتوبوس ویژه" },
+    ar: { regular: "حافلة عادية", feeder: "حافلة رابط", express: "حافلة سريعة", special: "حافلة خاصة" },
+    en: { regular: "Regular bus", feeder: "Feeder bus", express: "Express bus", special: "Special bus" },
+    tr: { regular: "Normal otobüs", feeder: "Besleme otobüsü", express: "Ekspres otobüs", special: "Özel otobüs" },
+  };
+  return (copy[state.locale] || copy.fa)[category] || getRegularBusLabel();
+}
+
+function getBrtCategoryLabel(category) {
+  const copy = {
+    fa: { main: "اصلی BRT", special: "ویژه BRT", night: "شبانه طبق منبع" },
+    ar: { main: "BRT رئيسي", special: "BRT خاص", night: "ليلي حسب المصدر" },
+    en: { main: "Main BRT", special: "Special BRT", night: "Night per source" },
+    tr: { main: "Ana BRT", special: "Özel BRT", night: "Kaynağa göre gece" },
+  };
+  return (copy[state.locale] || copy.fa)[category] || "BRT";
 }
 
 function createLocalizedTehranLineConfig() {
@@ -504,14 +631,17 @@ function getLineLabel(line) {
   return `خط ${number}`;
 }
 
-function renderCityPicker() {
+function renderCityPicker({ loadError = false } = {}) {
   document.body.classList.add("city-picker-open");
+  dom.viewRoot.classList.remove("is-loading-view", "page-enter");
   dom.viewRoot.innerHTML = `
     <section class="city-picker" aria-labelledby="cityPickerTitle">
       <div class="city-picker-mark"><img src="./assets/images/metrooo.png" alt="لوگوی ایستگاه یاب" /></div>
       <span class="city-picker-kicker">${escapeHtml(I18N.t("app.name"))}</span>
       <h1 id="cityPickerTitle">${escapeHtml(I18N.t("onboarding.cityTitle"))}</h1>
       <p>${escapeHtml(I18N.t("onboarding.cityText"))}</p>
+      ${loadError ? `<p class="city-picker-error" role="alert">${escapeHtml(I18N.t("onboarding.cityLoadError"))}</p>` : ""}
+      <p id="cityPickerStatus" class="city-picker-status" role="status" aria-live="polite"></p>
       <div class="city-picker-grid">
         ${Object.entries(CITY_CONFIG).map(([id, city]) => `<button class="city-option ${city.transport === "bus" ? "city-option-bus" : ""}" type="button" data-action="select-city" data-city="${id}"><span class="city-option-icon"><i class="fa-solid ${city.transport === "bus" ? "fa-bus" : "fa-train-subway"}"></i></span><strong>${escapeHtml(getCityLabel(id))}</strong><i class="fa-solid fa-angle-left directional-arrow"></i></button>`).join("")}
       </div>
@@ -541,7 +671,26 @@ function attachEvents() {
     state.sheetQuery = safeQuery;
     renderSheet();
   });
-  dom.themeButton.addEventListener("click", toggleTheme);
+  dom.themeButton.addEventListener("click", toggleThemeMenu);
+  document.addEventListener("click", (event) => {
+    if (!dom.themeButton.contains(event.target) && !dom.themeMenu.contains(event.target)) closeThemeMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !dom.themeMenu.hidden) {
+      closeThemeMenu({ restoreFocus: true });
+      event.preventDefault();
+    }
+  });
+  if (typeof window.matchMedia === "function") {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = () => {
+      if (state.preferredTheme !== "system") return;
+      applyTheme("system", { persist: false });
+      if (state.data) requestRender();
+    };
+    if (systemTheme.addEventListener) systemTheme.addEventListener("change", handleSystemThemeChange);
+    else systemTheme.addListener?.(handleSystemThemeChange);
+  }
   dom.installButton.addEventListener("click", promptInstall);
   dom.backButton.addEventListener("click", () => window.history.back());
 
@@ -645,6 +794,33 @@ async function handleClick(event) {
 
   const action = target.dataset.action;
 
+  if (action === "set-road-mode") {
+    if (state.cityId !== "tehran_bus" || !["bus", "brt"].includes(target.dataset.mode)) return;
+    const requestId = ++roadModeSelectionId;
+    const nextMode = target.dataset.mode;
+    if (nextMode === "bus") {
+      try {
+        await ensureRegularBusData({ retryFailedLoad: true });
+        if (requestId !== roadModeSelectionId || state.cityId !== "tehran_bus") return;
+        state.regularBusLoadError = false;
+      } catch (error) {
+        if (requestId !== roadModeSelectionId) return;
+        console.warn("Regular bus data load failed", error);
+        state.regularBusLoadError = true;
+        requestRender();
+        return;
+      }
+    }
+    state.roadMode = nextMode;
+    activateCity("tehran_bus", { persist: false });
+    const url = new URL(location.href);
+    if (nextMode === "bus") url.searchParams.set("mode", "bus");
+    else url.searchParams.delete("mode");
+    history.replaceState(null, "", url);
+    requestRender();
+    return;
+  }
+
   if (action === "open-line" || action === "select-line") {
     const nextLine = Number(target.dataset.line);
     if (nextLine) {
@@ -659,6 +835,7 @@ async function handleClick(event) {
         navigate("lines");
       }
     } else {
+      if (state.cityId === "tehran_bus") state.scrollToTopOnNextRender = true;
       requestRender({ withLoader: true });
     }
     return;
@@ -679,19 +856,38 @@ async function handleClick(event) {
   switch (action) {
     case "select-city": {
       const cityId = target.dataset.city;
-      renderBootLoading();
+      const requestId = ++citySelectionId;
+      target.disabled = true;
+      target.setAttribute("aria-busy", "true");
+      const status = document.getElementById("cityPickerStatus");
+      if (status) status.textContent = I18N.t("common.loading");
       try {
-        await ensureCityData(cityId);
+        await ensureCityData(cityId, { retryFailedLoad: true });
+        if (cityId === "tehran_bus" && state.roadMode === "bus") await ensureRegularBusData({ retryFailedLoad: true });
+        if (requestId !== citySelectionId) return;
+        if (!activateCity(cityId)) throw new Error(`City data is unavailable: ${cityId}`);
       } catch (error) {
+        if (requestId !== citySelectionId) return;
         console.warn("City data load failed", error);
-        renderCityPicker();
+        renderCityPicker({ loadError: true });
         return;
+      } finally {
+        if (status?.isConnected && requestId === citySelectionId) status.textContent = "";
+        if (target.isConnected) {
+          target.disabled = false;
+          target.removeAttribute("aria-busy");
+        }
       }
-      if (!activateCity(cityId)) return;
+      const restoreStartupLocation = pendingStartupCityId === cityId;
+      pendingStartupCityId = null;
       document.body.classList.remove("city-picker-open", "language-picker-open");
-      setAppHash("route");
       queueReleaseNotes();
-      requestRender({ withLoader: true, force: true });
+      if (restoreStartupLocation) {
+        restoreRouteFromHash();
+        requestRender();
+      } else {
+        setAppHash("route", { withLoader: false });
+      }
       break;
     }
     case "select-language":
@@ -705,8 +901,9 @@ async function handleClick(event) {
           return;
         }
         activateCity(state.cityId, { persist: false, preserveRoute: true });
+        document.body.classList.remove("city-picker-open", "language-picker-open");
         restoreRouteFromHash();
-        requestRender({ withLoader: true, force: true });
+        requestRender();
       } else {
         document.body.classList.remove("language-picker-open");
         renderCityPicker();
@@ -723,9 +920,11 @@ async function handleClick(event) {
         }
         activateCity(state.cityId, { persist: false, preserveRoute: true });
       }
-      requestRender({ withLoader: true, force: true });
+      requestRender();
       break;
     case "change-city":
+      citySelectionId += 1;
+      roadModeSelectionId += 1;
       state.data = null;
       state.renderToken += 1;
       renderCityPicker();
@@ -741,6 +940,7 @@ async function handleClick(event) {
       if (state.sheetTarget === "from" || state.sheetTarget === "to") {
         state.sheetLineFilter = target.dataset.sheetLine || "all";
         renderSheet();
+        dom.sheetLineFilters.querySelector(`[data-sheet-line="${state.sheetLineFilter}"]`)?.focus({ preventScroll: true });
       }
       break;
     case "swap-route":
@@ -759,6 +959,16 @@ async function handleClick(event) {
       rememberRouteHistory();
       requestRender({ withLoader: true });
       break;
+    case "toggle-journey-intermediate": {
+      const segment = target.closest(".journey-segment");
+      const stations = document.getElementById(target.getAttribute("aria-controls"));
+      if (!segment || !stations || !segment.contains(stations)) break;
+      const expanded = target.getAttribute("aria-expanded") !== "true";
+      stations.hidden = !expanded;
+      target.setAttribute("aria-expanded", String(expanded));
+      target.querySelector("span").textContent = expanded ? target.dataset.hideLabel : target.dataset.showLabel;
+      break;
+    }
     case "rate-route-accuracy":
       if (!saveRouteAccuracyRating(target.dataset.rating)) break;
       HAPTICS.triggerHapticFeedback("light");
@@ -923,6 +1133,14 @@ async function handleClick(event) {
     case "toggle-theme":
       toggleTheme();
       break;
+    case "set-theme":
+      if (!["light", "dark", "system"].includes(target.dataset.themeChoice)) break;
+      applyTheme(target.dataset.themeChoice);
+      closeThemeMenu({ restoreFocus: !dom.themeMenu.hidden });
+      if (state.data) requestRender();
+      else if (state.locale) renderCityPicker();
+      else renderLanguagePicker();
+      break;
     case "toggle-haptics":
       state.hapticsEnabled = HAPTICS.setEnabled(!state.hapticsEnabled);
       if (state.hapticsEnabled) HAPTICS.triggerHapticFeedback("light", { force: true });
@@ -935,7 +1153,7 @@ async function handleClick(event) {
       break;
     case "set-station-facility-filter": {
       const facility = target.dataset.facility;
-      if (!["elevator", "wc", "atm"].includes(facility)) return;
+      if (!["elevator", "wc", "atm", "bicycleParking", "prayerRoom", "cleanFood"].includes(facility)) return;
       state.stationFacilityFilter = state.stationFacilityFilter === facility ? null : facility;
       requestRender();
       break;
@@ -991,6 +1209,7 @@ function renderBootLoading() {
 }
 
 function requestRender({ withLoader = false, force = false } = {}) {
+  if (document.body.classList.contains("city-picker-open")) return;
   if (!state.data) {
     renderBootLoading();
     return;
@@ -1077,9 +1296,9 @@ function restoreRouteFromHash() {
     state.detailStation = null;
     return;
   }
-  if (route.page === "route" && route.routeFrom && route.routeTo) {
-    state.routeFrom = route.routeFrom;
-    state.routeTo = route.routeTo;
+  if (route.page === "route" && (route.routeFrom || route.routeTo)) {
+    state.routeFrom = route.routeFrom || null;
+    state.routeTo = route.routeTo || null;
     invalidateRouteResult();
   }
 }
@@ -1088,10 +1307,10 @@ function navigate(page) {
   if (state.data && page !== state.currentPage) {
     renderPageLoader();
   }
-  setAppHash(page === "home" ? "" : page);
+  setAppHash(page);
 }
 
-function setAppHash(value) {
+function setAppHash(value, { withLoader = true } = {}) {
   const hash = value ? `#${value}` : "";
   if (/^https?:$/.test(location.protocol)) {
     const url = new URL(location.href);
@@ -1107,14 +1326,20 @@ function setAppHash(value) {
     }
     window.history.pushState(null, "", `${url.pathname}${url.search}`);
     restoreRouteFromHash();
-    requestRender({ withLoader: true, force: true });
+    requestRender({ withLoader, force: withLoader });
     return;
   }
 
-  if (location.hash === hash) return;
-  window.history.pushState(null, "", `${location.pathname}${location.search}${hash}`);
+  const url = new URL(location.href);
+  if (state.cityId) url.searchParams.set("city", state.cityId);
+  if (state.cityId === "tehran_bus" && state.roadMode === "bus") url.searchParams.set("mode", "bus");
+  else url.searchParams.delete("mode");
+  const nextLocation = `${url.pathname}${url.search}${hash}`;
+  if (`${location.pathname}${location.search}${location.hash}` !== nextLocation) {
+    window.history.pushState(null, "", nextLocation);
+  }
   restoreRouteFromHash();
-  requestRender({ withLoader: true, force: true });
+  requestRender({ withLoader, force: withLoader });
 }
 
 function openStation(stationName) {
@@ -1137,11 +1362,15 @@ function openSheet(target, title) {
   dom.sheetTitle.textContent = I18N.translateSource(title);
   dom.sheetSearchInput.value = "";
   dom.sheetSearchInput.placeholder = target === "smart-from" || target === "smart-to"
-    ? I18N.translateSource("نام محدوده را جستجو کنید")
+    ? I18N.t("sheet.areaSearch")
     : I18N.t("search.stationPlaceholder");
+  dom.sheetSearchLabel.textContent = target === "smart-from" || target === "smart-to"
+    ? I18N.t("sheet.areaSearch") : I18N.t("search.station");
+  dom.pickerSheet.dataset.returnFocusAction = target === "from" ? "pick-from" : target === "to" ? "pick-to" : "";
   setDialogVisibility(dom.pickerSheet, true);
   syncSheetViewport();
   renderSheet();
+  dom.sheetLineFilters.scrollLeft = 0;
   dom.sheetSearchInput.focus({ preventScroll: true });
 }
 
@@ -1214,9 +1443,9 @@ function openRouteStationInfo(stationName) {
     <div class="badge-row">${renderLineBadges(station.lines)}</div>
     <h2 id="stationQuickTitle">${escapeHtml(station.fa)}</h2>
     ${getStationAddress(station) ? `<p>${escapeHtml(getStationAddress(station))}</p>` : ""}
-    <div class="station-quick-meta"><span><i class="fa-solid fa-shuffle"></i>${escapeHtml(stationKind)}</span><span><i class="fa-solid fa-arrows-left-right-to-line"></i>${fmt.format(station.relations.length)} اتصال ثبت‌شده</span></div>
+    <div class="station-quick-meta"><span><i class="fa-solid fa-shuffle"></i>${escapeHtml(stationKind)}</span><span><i class="fa-solid fa-arrows-left-right-to-line"></i>${fmt.format(station.connectionCount ?? station.relations.length)} اتصال ثبت‌شده</span></div>
     <div class="station-quick-actions">${quickMapActions}<button class="small-button station-quick-detail-action" type="button" data-action="open-quick-station-detail" data-station="${escapeHtml(station.name)}"><i class="fa-solid fa-arrow-up-right-from-square"></i> جزئیات ایستگاه</button></div>`;
-  I18N.localizeTree(dom.stationQuickPanel);
+  localizeAppTree(dom.stationQuickPanel);
   setDialogVisibility(dom.stationQuickModal, true);
 }
 
@@ -1294,63 +1523,78 @@ function renderSheet() {
   }
 
   if (state.sheetTarget === "smart-from" || state.sheetTarget === "smart-to") {
-    dom.sheetLineFilters.classList.add("is-hidden");
+    dom.pickerSheet.classList.add("is-smart-area-picker");
+    dom.pickerSheet.classList.remove("has-saved-shortcuts");
+    dom.sheetFilterGroup.classList.add("is-hidden");
+    dom.sheetSavedStations.classList.add("is-hidden");
+    dom.sheetSavedStations.innerHTML = "";
     dom.sheetLineFilters.innerHTML = "";
     renderSmartAreaSheet();
     return;
   }
 
-  dom.sheetLineFilters.classList.remove("is-hidden");
+  dom.pickerSheet.classList.remove("is-smart-area-picker");
+  dom.pickerSheet.classList.toggle("is-road-picker", state.cityId === "tehran_bus");
+  dom.sheetFilterGroup.classList.remove("is-hidden");
+  dom.sheetLineFiltersLabel.textContent = I18N.t("sheet.lineFilters");
   dom.sheetLineFilters.innerHTML = renderSheetLineFilters();
   const results = rankStations(state.data.activeStationsList
+    .filter((station) => state.cityId !== "tehran_bus" || state.roadMode === "bus" || station.lines.some((line) => lineConfig[line]?.type === "brt"))
     .filter((station) => state.sheetLineFilter === "all" || station.lines.some((line) => String(line) === state.sheetLineFilter))
     .filter((station) => state.sheetTarget !== "to" || station.name !== state.routeFrom), state.sheetQuery);
+  const visibleResults = state.cityId === "tehran_bus" ? results.slice(0, 80) : results;
 
   const savedShortcuts = renderSheetSavedShortcuts();
-  const stationResults = results.length
-    ? results
+  dom.pickerSheet.classList.toggle("has-saved-shortcuts", Boolean(savedShortcuts));
+  dom.sheetSavedStations.innerHTML = savedShortcuts;
+  dom.sheetSavedStations.classList.toggle("is-hidden", !savedShortcuts);
+  const stationResults = visibleResults.length
+    ? visibleResults
         .map(
           (station) => `
             <div role="listitem">
               <button class="sheet-item" type="button" data-station="${escapeHtml(station.name)}" style="--station-line-color:${getLineColor(station.lines[0])}">
-                <span class="sheet-item-line">${station.lines.length > 1 ? `<i class="fa-solid fa-arrow-right-arrow-left sheet-item-interchange-icon" title="ایستگاه تعویض خط" aria-label="ایستگاه تعویض خط"></i>` : `<span class="line-dot"></span>`}${escapeHtml(renderLineBadgesInline(station.lines))}</span>
-                <strong>${escapeHtml(station.fa)}</strong>
+                <strong ${state.cityId === "tehran_bus" ? 'lang="fa" dir="rtl" data-preserve-language-name' : ""}>${escapeHtml(station.fa)}</strong>
+                <span class="sheet-item-line">${station.lines.length > 1 ? `<i class="fa-solid fa-arrow-right-arrow-left sheet-item-interchange-icon" aria-hidden="true"></i>` : `<span class="line-dot"></span>`}${escapeHtml(state.cityId === "tehran_bus" ? station.lines.map((line) => `${lineConfig[line]?.type === "brt" ? "BRT " : ""}${I18N.formatNumber(line, state.locale)}`).join(" · ") : renderLineBadgesInline(station.lines))}${state.cityId === "tehran_bus" ? ` · #${escapeHtml(station.name.split(":").at(-1))}` : ""}</span>
               </button>
             </div>
           `
         )
         .join("")
-    : `<div role="listitem" class="empty-state">ایستگاهی با این نام پیدا نشد.</div>`;
-  dom.sheetList.innerHTML = savedShortcuts + stationResults;
+    : `<div role="listitem" class="empty-state">${escapeHtml(I18N.t("search.noStation"))}</div>`;
+  dom.sheetList.innerHTML = stationResults;
+  dom.sheetList.scrollTop = 0;
   dom.sheetResultsStatus.textContent = results.length
-    ? I18N.t("a11y.searchResults", { count: I18N.formatNumber(results.length, state.locale) })
+    ? I18N.t(visibleResults.length < results.length ? "sheet.showingFirstResults" : "a11y.searchResults", { count: I18N.formatNumber(results.length, state.locale), shown: I18N.formatNumber(visibleResults.length, state.locale) })
     : I18N.t("a11y.searchNoResults");
-  I18N.localizeTree(dom.sheetLineFilters);
-  I18N.localizeTree(dom.sheetList);
+  localizeAppTree(dom.sheetLineFilters);
+  localizeAppTree(dom.sheetSavedStations);
+  localizeAppTree(dom.sheetList);
 }
 
 function renderSheetSavedShortcuts() {
   if (state.sheetTarget !== "from" && state.sheetTarget !== "to") return "";
   const target = state.sheetTarget;
-  const canUseStation = (stationName) => Boolean(stationName && state.data?.stationMap[stationName] && !(target === "to" && stationName === state.routeFrom));
   const shortcuts = [
-    { label: "خانه", station: state.homeStation, icon: "fa-house" },
-    { label: "محل کار", station: state.workStation, icon: "fa-briefcase" },
-    ...state.favoriteStations.slice(0, 3).map((station) => ({ label: "علاقه‌مندی", station, icon: "fa-star" })),
-  ];
+    { labelKey: "home", station: state.homeStation, icon: "fa-house" },
+    { labelKey: "work", station: state.workStation, icon: "fa-briefcase" },
+    ...state.favoriteStations.slice(0, 3).map((station) => ({ labelKey: "favorite", station, icon: "fa-star" })),
+  ].filter((item) => state.cityId !== "tehran_bus" || (item.station && state.data?.stationMap[item.station]));
+
+  if (!shortcuts.length && state.cityId === "tehran_bus") return "";
 
   return `
-    <section class="sheet-saved-stations" role="listitem" aria-label="ایستگاه‌های ذخیره‌شده">
-      <div class="sheet-saved-stations-head"><i class="fa-solid fa-bookmark"></i><span>ایستگاه‌های ذخیره‌شده</span></div>
+    <section class="sheet-saved-stations" aria-label="${escapeHtml(I18N.t("more.savedStations"))}">
+      <div class="sheet-saved-stations-head"><span><i class="fa-solid fa-bookmark" aria-hidden="true"></i> ${escapeHtml(I18N.t("more.savedStations"))}</span><button class="sheet-saved-station sheet-saved-station-manage" type="button" data-action="manage-saved-stations" aria-label="${escapeHtml(I18N.t("sheet.manageSaved"))}"><i class="fa-solid fa-sliders" aria-hidden="true"></i><strong>${escapeHtml(I18N.t("sheet.manageSaved"))}</strong></button></div>
       <div class="sheet-saved-stations-list">
         ${shortcuts.map((item) => {
-          const enabled = canUseStation(item.station);
-          const stationLabel = enabled ? stationFa(item.station) : "تعیین نشده";
-          return `<button class="sheet-saved-station" type="button" data-action="set-saved-route-station" data-route-target="${target}" ${enabled ? `data-station="${escapeHtml(item.station)}"` : "disabled aria-disabled=\"true\""}><i class="fa-solid ${item.icon}"></i><span><small>${item.label}</small><strong>${escapeHtml(stationLabel)}</strong></span></button>`;
+          const hasStation = Boolean(item.station && state.data?.stationMap[item.station]);
+          const matchesOrigin = hasStation && target === "to" && item.station === state.routeFrom;
+          const enabled = hasStation && !matchesOrigin;
+          const stationLabel = hasStation ? stationFa(item.station) : I18N.t("more.notSet");
+          const reason = matchesOrigin ? `<em class="sheet-saved-unavailable">${escapeHtml(I18N.t("sheet.sameAsOrigin"))}</em>` : "";
+          return `<button class="sheet-saved-station" type="button" data-action="set-saved-route-station" data-route-target="${target}" ${enabled ? `data-station="${escapeHtml(item.station)}"` : "disabled aria-disabled=\"true\""}><i class="fa-solid ${item.icon}" aria-hidden="true"></i><span><small>${escapeHtml(I18N.t(`more.${item.labelKey}`))}</small><strong>${escapeHtml(stationLabel)}</strong>${reason}</span></button>`;
         }).join("")}
-        <button class="sheet-saved-station sheet-saved-station-manage" type="button" data-action="manage-saved-stations">
-          <i class="fa-solid fa-sliders"></i><span><small>${escapeHtml(I18N.t("sheet.savedCustom"))}</small><strong>${escapeHtml(I18N.t("sheet.manageSaved"))}</strong></span>
-        </button>
       </div>
     </section>
   `;
@@ -1359,8 +1603,9 @@ function renderSheetSavedShortcuts() {
 function renderSheetLineFilters() {
   const lines = Object.entries(lineConfig)
     .map(([line, config]) => ({ line: String(line), config }))
-    .filter(({ line }) => state.data.stationsList.some((station) => station.lines.some((stationLine) => String(stationLine) === line)));
-  const allButton = `<button class="sheet-line-filter-button ${state.sheetLineFilter === "all" ? "is-active" : ""}" type="button" data-action="filter-sheet-line" data-sheet-line="all" aria-pressed="${state.sheetLineFilter === "all"}">همه</button>`;
+    .filter(({ line, config }) => (state.cityId !== "tehran_bus" || config.type === state.roadMode)
+      && state.data.lines[line]?.main?.length);
+  const allButton = `<button class="sheet-line-filter-button ${state.sheetLineFilter === "all" ? "is-active" : ""}" type="button" data-action="filter-sheet-line" data-sheet-line="all" aria-pressed="${state.sheetLineFilter === "all"}">${escapeHtml(I18N.t("common.all"))}</button>`;
   const lineButtons = lines.map(({ line, config }) => `
     <button class="sheet-line-filter-button ${state.sheetLineFilter === line ? "is-active" : ""}" type="button" data-action="filter-sheet-line" data-sheet-line="${line}" aria-pressed="${state.sheetLineFilter === line}" style="--sheet-line-color:${getLineColor(Number(line))}">
       <span></span>${escapeHtml(config.name)}
@@ -1376,10 +1621,11 @@ function renderSmartAreaSheet() {
   dom.sheetList.innerHTML = areas.length
     ? areas.map((area) => `<div role="listitem"><button class="sheet-item smart-area-sheet-item" type="button" data-smart-area="${area.id}"><strong>${escapeHtml(area.label)}</strong><small>${area.bus && area.metro ? "دسترسی مترو و BRT" : area.bus ? "دسترسی BRT" : "دسترسی مترو"}</small></button></div>`).join("")
     : `<div role="listitem" class="empty-state">محدوده‌ای با این نام پیدا نشد.</div>`;
+  dom.sheetList.scrollTop = 0;
   dom.sheetResultsStatus.textContent = areas.length
     ? I18N.t("a11y.searchResults", { count: I18N.formatNumber(areas.length, state.locale) })
     : I18N.t("a11y.searchNoResults");
-  I18N.localizeTree(dom.sheetList);
+  localizeAppTree(dom.sheetList);
 }
 
 function render(options = {}) {
@@ -1391,6 +1637,7 @@ function render(options = {}) {
   dom.viewRoot.classList.remove("is-loading-view");
 
   updateHeader();
+  syncModeNavigation();
   dom.offlinePill.classList.toggle("is-hidden", state.online);
   dom.navItems.forEach((item) => {
     const activePage = state.currentPage === "station" ? state.detailOrigin || "stations" : state.currentPage;
@@ -1411,6 +1658,7 @@ function render(options = {}) {
       break;
     case "lines":
       dom.viewRoot.innerHTML = renderLinesPage();
+      bindLinesSearch();
       break;
     case "map":
       dom.viewRoot.innerHTML = renderMapPage();
@@ -1429,7 +1677,7 @@ function render(options = {}) {
       dom.viewRoot.innerHTML = renderHomePage();
       break;
   }
-  I18N.localizeTree(dom.viewRoot);
+  localizeAppTree(dom.viewRoot);
   syncHeaderRouteSummary();
 
   if (state.scrollToTopOnNextRender) {
@@ -1466,10 +1714,34 @@ function updateHeader() {
     station: "جزئیات ایستگاه",
   };
 
-  dom.activeCityLabel.textContent = cityName;
+  dom.activeCityLabel.innerHTML = state.cityId === "tehran_bus"
+    ? `<span class="header-city-name">${escapeHtml(I18N.t("header.tehran"))}</span><span class="header-city-mode">${escapeHtml(serviceName)}</span>`
+    : escapeHtml(cityName);
+  syncHeaderAccessibleLabels();
   dom.backButton.classList.toggle("is-hidden", !["station", "map"].includes(state.currentPage));
   syncInstallButton();
   updatePageSeo();
+}
+
+function syncModeNavigation() {
+  const isRoad = state.cityId === "tehran_bus";
+  const label = isRoad
+    ? I18N.t(state.roadMode === "bus" ? "nav.busLines" : "nav.brtLines")
+    : I18N.t("nav.lines");
+  for (const item of dom.navItems.filter((node) => ["lines", "stations"].includes(node.dataset.nav))) {
+    const text = item.querySelector("[data-i18n]");
+    if (text) text.textContent = item.dataset.nav === "lines" ? label : I18N.t(isRoad ? "nav.busStops" : "nav.stations");
+    const icon = item.querySelector("i");
+    icon?.classList.toggle("fa-bus", isRoad);
+    icon?.classList.toggle(item.dataset.nav === "lines" ? "fa-grip-lines" : "fa-train-subway", !isRoad);
+    icon?.classList.toggle("fa-list", !isRoad && item.classList.contains("header-nav-item") && item.dataset.nav === "stations");
+    if (item.classList.contains("header-nav-item") && item.dataset.nav === "stations") icon?.classList.remove("fa-train-subway");
+  }
+}
+
+function syncHeaderAccessibleLabels() {
+  document.querySelector(".brand-block")?.setAttribute("aria-label", `${I18N.t("app.name")} · ${I18N.t("nav.route")}`);
+  dom.activeCityLabel.setAttribute("aria-label", `${getCityLabel(state.cityId)} · ${getTransportLabel()} · ${I18N.t("more.changeCity")}`);
 }
 
 function getCityLabel(cityId) {
@@ -1506,6 +1778,15 @@ function getLocalizedRouteDuration(route = state.routeResult) {
 /** Describes the evidence behind the displayed route duration without implying live tracking. */
 function getRouteTimeConfidence(route = state.routeResult) {
   if (!route?.path?.length || !Number.isFinite(route.estimatedMinutes)) return null;
+  if (state.cityId === "tehran_bus") {
+    const descriptions = {
+      fa: "زمان از تعداد توقف‌ها تخمین زده شده است؛ جدول حرکت و وضعیت زنده در دسترس نیست.",
+      ar: "الوقت تقديري بحسب عدد المحطات؛ لا تتوفر جداول أو حالة مباشرة.",
+      en: "Time is estimated from stop count; timetables and live status are unavailable.",
+      tr: "Süre durak sayısından tahmin edilir; tarife ve canlı durum yoktur.",
+    };
+    return { level: "limited", label: I18N.t("route.timeConfidence.limited"), description: descriptions[state.locale] || descriptions.fa };
+  }
   const hasCompleteTimetable = Array.isArray(route.timetable?.legs) && route.timetable.legs.length === route.segments?.length;
   const isComplexRoute = Number(route.transferCount) > 0 || Number(route.totalStops) > 8;
   const level = hasCompleteTimetable ? "high" : isComplexRoute ? "limited" : "medium";
@@ -1517,7 +1798,7 @@ function getRouteTimeConfidence(route = state.routeResult) {
 }
 
 function getTransportLabel() {
-  return CITY_CONFIG[state.cityId]?.transport === "bus" ? "BRT" : I18N.t("common.metro");
+  return CITY_CONFIG[state.cityId]?.transport === "bus" ? (state.roadMode === "bus" ? getRegularBusLabel() : "BRT") : I18N.t("common.metro");
 }
 
 function updatePageSeo() {
@@ -1528,6 +1809,7 @@ function updatePageSeo() {
     cityId: state.cityId,
     cityName: getCityLabel(state.cityId) || "Tehran",
     cityConfig: CITY_CONFIG[state.cityId],
+    roadMode: state.roadMode,
     appName: APP_NAME,
     appDomain: APP_DOMAIN,
     locale: state.locale || I18N.getLocale(),
@@ -1547,6 +1829,7 @@ function getPublicPageUrl(page = "route", stationId = state.detailStation) {
     page,
     stationId,
     cityId: state.cityId,
+    mode: state.roadMode,
     locale: state.locale || I18N.getLocale(),
     domain: APP_DOMAIN,
   });
@@ -1561,20 +1844,31 @@ function setLinkHref(selector, href) {
 }
 
 function renderHomePage() {
+  const isRoadNetwork = CITY_CONFIG[state.cityId]?.transport === "bus";
+  const lineNavigationLabel = isRoadNetwork
+    ? I18N.t(state.roadMode === "bus" ? "nav.busLines" : "nav.brtLines")
+    : I18N.t("nav.lines");
+  const stationNavigationLabel = isRoadNetwork ? I18N.t("nav.busStops") : I18N.t("nav.stations");
+  const statLabels = ({
+    fa: ["ایستگاه", "خط ثبت‌شده", "ایستگاه تعویض", "مکان نزدیک"],
+    ar: ["محطة", "خطوط مسجلة", "محطات تبديل", "أماكن قريبة"],
+    en: ["Stations", "Recorded lines", "Transfer stations", "Nearby places"],
+    tr: ["İstasyonlar", "Kayıtlı hatlar", "Aktarma istasyonları", "Yakındaki yerler"],
+  })[state.locale] || ["ایستگاه", "خط ثبت‌شده", "ایستگاه تعویض", "مکان نزدیک"];
+  if (isRoadNetwork) {
+    statLabels[0] = stationNavigationLabel;
+    statLabels[2] = ({ fa: "ایستگاه تعویض", ar: "مواقف تبديل", en: "Transfer stops", tr: "Aktarma durakları" })[state.locale] || "ایستگاه تعویض";
+  }
   const stats = [
-    ["ایستگاه", fmt.format(state.data.stationsList.length)],
-    ["خط فعال", fmt.format(Object.keys(lineConfig).length)],
-    ["ایستگاه تقاطعی", fmt.format(state.data.interchangeStations.length)],
-    ["نقطه نزدیک", fmt.format(state.data.places.length)],
+    [statLabels[0], fmt.format(state.data.stationsList.length)],
+    [statLabels[1], fmt.format(Object.keys(lineConfig).length)],
+    [statLabels[2], fmt.format(state.data.interchangeStations.length)],
+    [statLabels[3], fmt.format(state.data.places.length)],
   ];
-
-  const recentCards = state.recentStations
-    .map((name) => state.data.stationMap[name])
-    .filter(Boolean)
-    .slice(0, 4);
 
   return `
     ${renderHomeHero()}
+    ${renderHomeShortcuts()}
 
     <section class="card">
       <div class="section-header">
@@ -1582,16 +1876,16 @@ function renderHomePage() {
       </div>
       <div class="quick-grid">
         <button class="quick-card" type="button" data-nav="stations">
-          <span class="quick-card-icon"><i class="fa-solid fa-train-subway"></i></span>
-          <strong>ایستگاه‌ها</strong>
+          <span class="quick-card-icon"><i class="fa-solid ${isRoadNetwork ? "fa-bus" : "fa-train-subway"}"></i></span>
+          <strong>${escapeHtml(stationNavigationLabel)}</strong>
           <div class="muted-text">جستجوی سریع</div>
         </button>
         <button class="quick-card" type="button" data-nav="lines">
           <span class="quick-card-icon"><i class="fa-solid fa-grip-lines"></i></span>
-          <strong>خطوط مترو</strong>
+          <strong>${escapeHtml(lineNavigationLabel)}</strong>
           <div class="muted-text">نمای کامل خطوط</div>
         </button>
-        <button class="quick-card" type="button" data-action="use-nearest">
+        <button class="quick-card" type="button" data-action="use-nearest" ${state.nearbyStatus === "loading" ? "disabled aria-disabled=\"true\"" : ""}>
           <span class="quick-card-icon"><i class="fa-solid fa-location-crosshairs"></i></span>
           <strong>ایستگاه نزدیک من</strong>
           <div class="muted-text">بر اساس موقعیت</div>
@@ -1603,6 +1897,7 @@ function renderHomePage() {
         </button>
       </div>
     </section>
+    ${renderNearbyStations()}
 
     <section class="card">
       <div class="section-header">
@@ -1644,39 +1939,72 @@ function renderHomePage() {
       </div>
     </section>
 
-    ${
-      recentCards.length
-        ? `
-      <section class="card">
-        <div class="section-header">
-          <h2 class="section-title">ایستگاه‌های اخیر</h2>
-        </div>
-        ${recentCards.map(renderStationCard).join("")}
-      </section>
-    `
-        : ""
-    }
   `;
 }
 
 function renderHomeHero() {
+  const city = getCityLabel(state.cityId);
+  const transport = getTransportLabel();
+  const isBus = CITY_CONFIG[state.cityId]?.transport === "bus";
   return `
-    <section class="hero-card">
-      <div class="hero-badge">${APP_NAME} • ${APP_DOMAIN}</div>
-      <h1 class="hero-title">مسیرت را سریع پیدا کن</h1>
-      <p class="hero-text">مبدا و مقصد را انتخاب کنید تا مسیر حرکت بین ایستگاه‌ها مرحله‌به‌مرحله نمایش داده شود.</p>
+    <section class="hero-card home-hero ${isBus ? "home-hero-bus" : ""}">
+      <div class="home-hero-track" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="hero-badge"><i class="fa-solid ${isBus ? "fa-bus" : "fa-train-subway"}" aria-hidden="true"></i>${escapeHtml(I18N.t("home.heroEyebrow", { transport, city }))}</div>
+      <h1 class="hero-title">${escapeHtml(I18N.t("home.heroTitle", { city }))}</h1>
+      <p class="hero-text">${escapeHtml(I18N.t("home.heroText"))}</p>
       <div class="action-row">
         <button class="primary-button" type="button" data-action="go-route">
           <i class="fa-solid fa-route"></i>
-          پیدا کردن مسیر
+          ${escapeHtml(I18N.t("home.routeAction"))}
         </button>
         <button class="secondary-button" type="button" data-action="line-map">
           <i class="fa-solid fa-map"></i>
-          نمایش نقشه
+          ${escapeHtml(I18N.t("home.mapAction"))}
         </button>
       </div>
     </section>
   `;
+}
+
+function renderHomeShortcuts() {
+  const saved = new Map();
+  const add = (name, label) => {
+    if (!name || !state.data.stationMap[name]) return;
+    if (!saved.has(name)) saved.set(name, { station: state.data.stationMap[name], labels: [] });
+    saved.get(name).labels.push(label);
+  };
+  add(state.homeStation, I18N.t("home.shortcutHome"));
+  add(state.workStation, I18N.t("home.shortcutWork"));
+  state.favoriteStations.forEach((name) => add(name, I18N.t("home.shortcutFavorite")));
+  state.recentStations.forEach((name) => add(name, I18N.t("home.shortcutRecent")));
+  return `<section class="card home-shortcuts" aria-label="${escapeHtml(I18N.t("home.shortcuts"))}">
+    <div class="section-header"><div><h2 class="section-title">${escapeHtml(I18N.t("home.shortcuts"))}</h2><p class="section-caption">${escapeHtml(I18N.t("home.shortcutsHelp"))}</p></div></div>
+    ${saved.size ? `<div class="home-shortcut-list">${Array.from(saved.values()).slice(0, 8).map(({ station, labels }) => `<div class="home-shortcut-item">
+      <div class="home-shortcut-copy"><small>${escapeHtml(labels.join(" · "))}</small><strong>${escapeHtml(getLocalizedStationName(station))}</strong></div>
+      <div class="home-shortcut-actions"><button class="small-button" type="button" data-station="${escapeHtml(station.name)}" aria-label="${escapeHtml(I18N.t("home.detailsFor", { station: getLocalizedStationName(station) }))}">${escapeHtml(I18N.t("home.details"))}</button><button class="small-button station-action-soft" type="button" data-action="set-from-station" data-route-station="${escapeHtml(station.name)}" aria-label="${escapeHtml(I18N.t("home.fromStation", { station: getLocalizedStationName(station) }))}">${escapeHtml(I18N.t("home.from"))}</button></div>
+    </div>`).join("")}</div>` : `<div class="home-shortcut-empty"><p class="section-caption">${escapeHtml(I18N.t("home.shortcutEmpty"))}</p><button class="small-button" type="button" data-nav="stations">${escapeHtml(I18N.t("home.browseStations"))}</button></div>`}
+  </section>`;
+}
+
+function renderNearbyStations() {
+  if (state.nearbyStatus === "idle") return "";
+  const message = state.nearbyStatus === "loading" ? I18N.t("nearby.loading")
+    : state.nearbyStatus === "unavailable" ? I18N.t("nearby.unavailable")
+    : state.nearbyStatus === "denied" ? I18N.t("nearby.denied")
+    : state.nearbyStatus === "timeout" ? I18N.t("nearby.timeout")
+    : state.nearbyStatus === "error" ? I18N.t("nearby.error")
+    : state.nearbyStations.length ? "" : I18N.t("nearby.empty");
+  return `<section class="card home-nearby" id="homeNearby" aria-label="${escapeHtml(I18N.t("nearby.title"))}">
+    <div class="section-header"><h2 class="section-title">${escapeHtml(I18N.t("nearby.title"))}</h2></div>
+    <div role="status" aria-live="polite">${message ? `<p class="section-caption">${escapeHtml(message)}</p>` : `<p class="section-caption">${escapeHtml(I18N.t("nearby.distanceHelp"))} ${escapeHtml(I18N.t("nearby.coverageHelp"))}</p>`}</div>
+    ${state.nearbyStatus === "ready" && state.nearbyStations.length ? `<div class="home-nearby-list">${state.nearbyStations.map(({ name, distance }) => {
+      const station = state.data.stationMap[name];
+      if (!station) return "";
+      return `<article class="home-nearby-item"><div class="home-nearby-copy"><strong>${escapeHtml(getLocalizedStationName(station))}</strong><div class="home-nearby-lines">${renderLineBadges(station.lines)}</div><small>${escapeHtml(I18N.t("nearby.distance", { distance: fmt.format(Number(distance.toFixed(1))) }))}</small></div><div class="home-nearby-actions"><button class="small-button" type="button" data-station="${escapeHtml(name)}" aria-label="${escapeHtml(I18N.t("home.detailsFor", { station: getLocalizedStationName(station) }))}">${escapeHtml(I18N.t("home.details"))}</button><button class="small-button station-action-soft" type="button" data-action="set-from-station" data-route-station="${escapeHtml(name)}" aria-label="${escapeHtml(I18N.t("home.fromStation", { station: getLocalizedStationName(station) }))}">${escapeHtml(I18N.t("home.from"))}</button><button class="small-button station-action-soft" type="button" data-action="set-to-station" data-route-station="${escapeHtml(name)}" aria-label="${escapeHtml(I18N.t("home.toStation", { station: getLocalizedStationName(station) }))}">${escapeHtml(I18N.t("home.to"))}</button></div></article>`;
+    }).join("")}</div>` : ""}
+    ${["shiraz", "tabriz"].includes(state.cityId) && state.nearbyStatus === "ready" && state.nearbyStations.length ? `<p class="section-caption home-nearby-attribution">${escapeHtml(I18N.t("location.osmAttribution"))} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (ODbL)</p>` : ""}
+    ${["error", "denied", "unavailable", "timeout"].includes(state.nearbyStatus) ? `<button class="small-button" type="button" data-action="use-nearest">${escapeHtml(I18N.t("nearby.retry"))}</button>` : ""}
+  </section>`;
 }
 
 function renderUnknownHashPage() {
@@ -1805,9 +2133,16 @@ function bindStationsSearch() {
     const query = I18N.sanitizeSearchInput(input.value);
     if (input.value !== query) input.value = query;
     const stations = rankStations(state.data.stationsList.filter(stationPassesFacilityFilters), query);
-    list.innerHTML = stations.length
+    if (state.cityId === "tehran_bus" && state.roadMode === "bus") {
+      const visible = query ? stations.filter((station) => station.lines.some((line) => lineConfig[line]?.type === "bus")).slice(0, 80) : [];
+      list.innerHTML = visible.length
+        ? visible.map((station) => `<button class="station-directory-item" type="button" data-station="${escapeHtml(station.name)}"><span class="station-directory-copy"><strong>${escapeHtml(station.fa)}</strong><small>${escapeHtml(renderLineBadgesInline(station.lines.filter((line) => lineConfig[line]?.type === "bus")))}</small></span></button>`).join("")
+        : query ? `<div class="empty-state">${escapeHtml(I18N.t("search.noStation"))}</div>` : "";
+      return;
+    }
+    list.innerHTML = stations.length && (query || state.cityId !== "tehran_bus" || state.roadMode !== "bus")
       ? renderStationDirectory(stations, query)
-      : `<div class="empty-state">ایستگاهی پیدا نشد.</div>`;
+      : query ? `<div class="empty-state">ایستگاهی پیدا نشد.</div>` : "";
     bindStationLineSearches();
   });
 
@@ -1836,6 +2171,28 @@ function bindStationLineSearches() {
   });
 }
 
+function bindLinesSearch() {
+  const input = document.getElementById("lineSearchInput");
+  if (!input) return;
+  const options = [...document.querySelectorAll(".line-selector-grid .line-option")];
+  const status = document.getElementById("lineSearchStatus");
+  const update = () => {
+    const query = normalizeFa(input.value);
+    let matches = 0;
+    for (const option of options) {
+      option.hidden = Boolean(query) && !normalizeFa(option.dataset.lineSearch).includes(query);
+      if (!option.hidden) matches += 1;
+    }
+    if (status) status.textContent = I18N.t("a11y.searchResults", { count: I18N.formatNumber(matches, state.locale) });
+  };
+  input.addEventListener("input", () => {
+    state.lineSearchQuery = I18N.sanitizeSearchInput(input.value);
+    if (input.value !== state.lineSearchQuery) input.value = state.lineSearchQuery;
+    update();
+  });
+  update();
+}
+
 function isMobileViewport() {
   return window.matchMedia?.("(max-width: 700px)").matches ?? window.innerWidth <= 700;
 }
@@ -1848,10 +2205,23 @@ function renderLinesPage() {
   return APP_DIRECTORY_RENDERER.renderLinesPage(getDirectoryRendererContext());
 }
 
+function getBusCatalogCopy() {
+  return ({
+    fa: { title: "خطوط اتوبوس", brt: "خطوط BRT", help: "ایستگاه‌های رفت و برگشت خطوط تهران را ببینید.", error: "دادهٔ اتوبوس عادی در دسترس نیست. پس از اتصال دوباره تلاش کنید." },
+    ar: { title: "خطوط الحافلات", brt: "خطوط BRT", help: "اعرض محطات الذهاب والإياب في طهران.", error: "بيانات الحافلات غير متاحة. أعد المحاولة عند الاتصال." },
+    en: { title: "Bus lines", brt: "BRT lines", help: "View stops in both directions for Tehran lines.", error: "Regular bus data is unavailable. Retry when connected." },
+    tr: { title: "Otobüs hatları", brt: "BRT hatları", help: "Tahran hatlarının iki yöndeki duraklarını görün.", error: "Otobüs verisi kullanılamıyor. Bağlanınca yeniden deneyin." },
+  })[state.locale || I18N.getLocale()] || { title: "خطوط اتوبوس", brt: "فهرست کامل خطوط BRT", help: "ایستگاه‌های رفت و برگشت خطوط BRT تهران را ببینید." };
+}
+
+function getBusLinesUrl() {
+  return `./?city=tehran_bus&mode=bus&page=lines&lang=${encodeURIComponent(state.locale || I18N.getLocale())}`;
+}
+
 function renderMapUnavailable() {
   return `<section class="map-card static-map-card map-unavailable-card">
     <h1 class="section-title">${escapeHtml(I18N.t("nav.map"))}</h1>
-    <p class="section-caption">${escapeHtml(I18N.translateSource("تصویر نقشه مترو در دسترس نیست."))}</p>
+    <p class="section-caption">${escapeHtml(I18N.t("home.mapUnavailable"))}</p>
   </section>`;
 }
 
@@ -1868,6 +2238,7 @@ function renderMapPage() {
           <div>
             <h1 class="section-title">${escapeHtml(mapTitle)}</h1>
             <div class="meta-text">${escapeHtml(I18N.translateSource("تصویر نقشه برای مشاهده آفلاین"))}</div>
+            ${state.cityId === "shiraz" ? `<p class="section-caption">${escapeHtml(I18N.translateSource("این تصویر قدیمی است؛ فهرست خطوط و ایستگاه‌ها وضعیت به‌روزتری دارد."))}</p>` : ""}
           </div>
         </div>
         <div class="map-tools">
@@ -1889,7 +2260,7 @@ function renderMapPage() {
     return staticCityMap || renderMapUnavailable();
   }
   if (!state.online) {
-    return `${staticCityMap || renderMapUnavailable()}<section class="map-card map-unavailable-card"><span class="map-unavailable-icon"><i class="fa-solid fa-wifi"></i></span><h2 class="section-title">نمای خیابانی ایستگاه‌ها</h2><p class="section-caption">نمای OpenStreetMap در حالت آفلاین بارگذاری نمی‌شود. نقشه مترو همچنان در دسترس است.</p></section>`;
+    return `${staticCityMap || renderMapUnavailable()}<section class="map-card map-unavailable-card"><span class="map-unavailable-icon"><i class="fa-solid fa-wifi"></i></span><h2 class="section-title">نمای خیابانی ایستگاه‌ها</h2><p class="section-caption">${escapeHtml(I18N.t("home.streetMapOffline"))}</p></section>`;
   }
   const delta = 0.028;
   const bbox = `${selected.longitude - delta},${selected.latitude - delta},${selected.longitude + delta},${selected.latitude + delta}`;
@@ -1920,6 +2291,12 @@ function renderMapPage() {
 function renderMorePage() {
   const city = CITY_CONFIG[state.cityId];
   const more = (key, values = {}) => I18N.t(`more.${key}`, values);
+  const roadCopy = state.cityId === "tehran_bus" ? ({
+    fa: "خطوط، ایستگاه‌ها و مسیرهای ثبت‌شدهٔ اتوبوس و BRT تهران را مرور کنید. اطلاعات زندهٔ سرویس و جدول حرکت در دسترس نیست.",
+    ar: "تصفح خطوط ومواقف ومسارات الحافلات وBRT المسجلة في طهران. بيانات الخدمة المباشرة والجداول الزمنية غير متاحة.",
+    en: "Browse recorded Tehran bus and BRT lines, stops and routes. Live service information and timetables are unavailable.",
+    tr: "Tahran'daki kayıtlı otobüs ve BRT hatlarını, duraklarını ve rotalarını inceleyin. Canlı sefer ve tarife bilgisi yoktur.",
+  })[state.locale] : null;
   return `
     <section class="settings-card more-section more-settings-card">
       <div class="section-header section-header-stack">
@@ -1936,13 +2313,21 @@ function renderMorePage() {
         <button class="small-button" type="button" data-action="change-city">${escapeHtml(more("changeCity"))}</button>
       </div>
       <div class="settings-row">
+        <span class="settings-row-icon"><i class="fa-solid fa-bus"></i></span><div class="settings-row-copy"><strong>${escapeHtml(getBusCatalogCopy().title)}</strong><div class="meta-text">${escapeHtml(getBusCatalogCopy().help)}</div></div>
+        <a class="small-button" href="${getBusLinesUrl()}">${escapeHtml(I18N.t("common.open"))}</a>
+      </div>
+      <div class="settings-row">
+        <span class="settings-row-icon"><i class="fa-solid fa-house"></i></span><div class="settings-row-copy"><strong>${escapeHtml(more("home"))}</strong><div class="meta-text">${escapeHtml(I18N.t("home.shortcutsHelp"))}</div></div>
+        <button class="small-button" type="button" data-nav="home">${escapeHtml(I18N.t("common.open"))}</button>
+      </div>
+      <div class="settings-row theme-settings-row">
         <span class="settings-row-icon"><i class="fa-solid fa-circle-half-stroke"></i></span><div class="settings-row-copy">
           <strong>${escapeHtml(more("appearance"))}</strong>
-          <div class="meta-text">${escapeHtml(more("appearanceHelp"))}</div>
+          <div class="meta-text">${escapeHtml(I18N.t("theme.help"))}</div>
         </div>
-        <button class="toggle-button small-button" type="button" data-action="toggle-theme" aria-pressed="${state.preferredTheme === "dark"}">
-          ${escapeHtml(state.preferredTheme === "dark" ? more("dark") : more("light"))}
-        </button>
+        <div class="theme-setting-options" role="group" aria-label="${escapeHtml(more("appearance"))}">
+          ${[["light", more("light")], ["dark", more("dark")], ["system", I18N.t("theme.system")]].map(([choice, label]) => `<button class="small-button ${state.preferredTheme === choice ? "is-active" : ""}" type="button" data-action="set-theme" data-theme-choice="${choice}" aria-pressed="${state.preferredTheme === choice}">${escapeHtml(label)}</button>`).join("")}
+        </div>
       </div>
       <div class="settings-row language-settings-row">
         <span class="settings-row-icon"><i class="fa-solid fa-language"></i></span><div class="settings-row-copy">
@@ -1981,7 +2366,7 @@ function renderMorePage() {
       </div>`}
       <div class="settings-row">
         <span class="settings-row-icon"><i class="fa-solid fa-map"></i></span><div class="settings-row-copy">
-          <strong>${escapeHtml(more("metroMap"))}</strong>
+          <strong>${escapeHtml(roadCopy ? `${I18N.t("nav.map")} · ${getTransportLabel()}` : more("metroMap"))}</strong>
           <div class="meta-text">${escapeHtml(more("fullNetwork"))}</div>
         </div>
         <button class="small-button" type="button" data-nav="map">${escapeHtml(I18N.t("common.open"))}</button>
@@ -2006,7 +2391,7 @@ function renderMorePage() {
         <span class="detail-count-badge">${APP_NAME}</span>
       </div>
       <p class="hero-text more-copy">
-        ${escapeHtml(more("aboutBody", { app: I18N.t("app.name") }))}
+        ${escapeHtml(roadCopy || more("aboutBody", { app: I18N.t("app.name") }))}
       </p>
       <p class="more-disclaimer"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(more("disclaimer"))}</p>
     </section>
@@ -2049,37 +2434,6 @@ function renderMorePage() {
       </div>
     </section>` : ""}
 
-    <section class="card more-card more-section contact-card">
-      <div class="detail-section-head">
-        <div class="more-section-title"><span class="more-section-icon"><i class="fa-solid fa-envelope"></i></span><div>
-          <h2 class="section-title">${escapeHtml(more("contact"))}</h2>
-          <p class="section-caption">${escapeHtml(more("contactSubtitle"))}</p>
-        </div></div>
-        <span class="detail-count-badge">${escapeHtml(more("contactBadge"))}</span>
-      </div>
-      <div class="contact-placeholder">
-        <span class="contact-placeholder-icon"><i class="fa-solid fa-envelope-open-text"></i></span>
-        <div>
-          <strong><a href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(more("contact"))}</a></strong>
-          <div class="meta-text">${escapeHtml(more("supportHelp", { app: I18N.t("app.name") }))}</div>
-        </div>
-      </div>
-    </section>
-
-    <section class="card more-card more-section official-contact-card">
-      <div class="detail-section-head">
-        <div class="more-section-title"><span class="more-section-icon"><i class="fa-solid fa-phone-volume"></i></span><div>
-          <h2 class="section-title">${escapeHtml(more("officialContact"))}</h2>
-          <p class="section-caption">${escapeHtml(more("officialContactSubtitle"))}</p>
-        </div></div>
-      </div>
-      <div class="official-contact-list">
-        <a href="tel:+982164536453"><i class="fa-solid fa-headset"></i><span><strong>${escapeHtml(more("publicRelations"))}</strong><small>02164536453</small></span></a>
-        <a href="tel:+982188740163"><i class="fa-solid fa-phone"></i><span><strong>${escapeHtml(more("recordedPhone"))}</strong><small>02188740163</small></span></a>
-        <a href="https://metro.tehran.ir/" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-globe"></i><span><strong>${escapeHtml(more("metroWebsite"))}</strong><small>metro.tehran.ir</small></span></a>
-      </div>
-    </section>
-
     <section class="card more-card more-section faq-card">
       <div class="detail-section-head">
         <div class="more-section-title"><span class="more-section-icon"><i class="fa-solid fa-circle-question"></i></span><div>
@@ -2101,8 +2455,48 @@ function renderMorePage() {
           <strong>${escapeHtml(more("faqShareQ"))}</strong>
           <div class="meta-text">${escapeHtml(more("faqShareA"))}</div>
         </article>
+        <article class="faq-item">
+          <strong>${escapeHtml(more("faqCityQ"))}</strong>
+          <div class="meta-text">${escapeHtml(more("faqCityA"))}</div>
+        </article>
+        <article class="faq-item">
+          <strong>${escapeHtml(more("faqLiveQ"))}</strong>
+          <div class="meta-text">${escapeHtml(more("faqLiveA"))}</div>
+        </article>
       </div>
     </section>
+
+    <section class="card more-card more-section contact-card">
+      <div class="detail-section-head">
+        <div class="more-section-title"><span class="more-section-icon"><i class="fa-solid fa-envelope"></i></span><div>
+          <h2 class="section-title">${escapeHtml(more("contact"))}</h2>
+          <p class="section-caption">${escapeHtml(more("contactSubtitle"))}</p>
+        </div></div>
+        <span class="detail-count-badge">${escapeHtml(more("contactBadge"))}</span>
+      </div>
+      <div class="contact-placeholder">
+        <span class="contact-placeholder-icon"><i class="fa-solid fa-envelope-open-text"></i></span>
+        <div>
+          <strong><a href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(more("contact"))}</a></strong>
+          <div class="meta-text">${escapeHtml(more("supportHelp", { app: I18N.t("app.name") }))}</div>
+        </div>
+      </div>
+    </section>
+
+    ${state.cityId === "tehran_bus" ? "" : `<section class="card more-card more-section official-contact-card">
+      <div class="detail-section-head">
+        <div class="more-section-title"><span class="more-section-icon"><i class="fa-solid fa-phone-volume"></i></span><div>
+          <h2 class="section-title">${escapeHtml(more("officialContact"))}</h2>
+          <p class="section-caption">${escapeHtml(more("officialContactSubtitle"))}</p>
+        </div></div>
+      </div>
+      <div class="official-contact-list">
+        <a href="tel:+982164536453"><i class="fa-solid fa-headset"></i><span><strong>${escapeHtml(more("publicRelations"))}</strong><small>02164536453</small></span></a>
+        <a href="tel:+982188740163"><i class="fa-solid fa-phone"></i><span><strong>${escapeHtml(more("recordedPhone"))}</strong><small>02188740163</small></span></a>
+        <a href="https://metro.tehran.ir/" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-globe"></i><span><strong>${escapeHtml(more("metroWebsite"))}</strong><small>metro.tehran.ir</small></span></a>
+      </div>
+    </section>`}
+
   `;
 }
 
@@ -2120,7 +2514,7 @@ function renderStationDetailPage() {
       neshan: getNeshanUrl(station.latitude, station.longitude),
       balad: getBaladUrl(station.latitude, station.longitude),
     } : {},
-    intermodal: station ? getTehranIntermodalConnection(station) : null,
+    intermodal: station && state.cityId !== "tehran_bus" ? getTehranIntermodalConnection(station) : null,
   });
 }
 
@@ -2178,7 +2572,7 @@ function getStationUseCases(station, nearbyPlaces) {
   return useCases.slice(0, 4);
 }
 
-function buildDataModel(stationsData, placesData, mapCoords, schedules) {
+function buildDataModel(stationsData, placesData, mapCoords, schedules, cityData = {}) {
   return APP_DATA.createDataModel({
     stationsData,
     placesData,
@@ -2186,6 +2580,8 @@ function buildDataModel(stationsData, placesData, mapCoords, schedules) {
     schedules,
     lineConfig,
     stationOverrides: stationDataOverrides,
+    roadLines: cityData.roadLines || null,
+    legacyStationIds: cityData.legacyStationIds || null,
     locale: state.locale || I18N.getLocale(),
     i18n: I18N,
     getCoordinates: (lat, lon) => getValidCoordinates(lat, lon, state.cityId),
@@ -2282,6 +2678,18 @@ function buildRouteResult(graphRoute) {
     getLineColor,
     formatMinutes,
   });
+  if (state.cityId === "tehran_bus") {
+    const labels = {
+      fa: { forward: "رفت", reverse: "برگشت" }, ar: { forward: "ذهاب", reverse: "إياب" },
+      en: { forward: "Outbound", reverse: "Inbound" }, tr: { forward: "Gidiş", reverse: "Dönüş" },
+    };
+    const copy = labels[state.locale] || labels.fa;
+    route.segments = route.segments.map((segment) => ({ ...segment, direction: copy[segment.direction] || segment.direction }));
+    if (route.segments.some((segment) => segment.mode === "bus")) {
+      route.estimatedMinutes = null;
+      route.estimatedTime = "";
+    }
+  }
   return applyTimetableTiming(route);
 }
 
@@ -2322,6 +2730,10 @@ function getConservativeRouteMinutes(routeCost) {
  * @returns {{station:string,line:number|null,cost:number,path:string[],lines:number[]} | null}
  */
 function findShortestRoute(from, to, transferWeight = 4.5) {
+  if (state.cityId === "tehran_bus") return APP_ROUTING.findDirectedRoadRoute({
+    from, to, stationMap: state.data?.stationMap, transferWeight,
+    stopBufferMinutes: ROUTE_STOP_BUFFER_MINUTES, transferBufferMinutes: ROUTE_TRANSFER_BUFFER_MINUTES,
+  });
   return APP_ROUTING.findShortestRoute({
     from,
     to,
@@ -2505,14 +2917,12 @@ function getCurrentDayFraction() {
 }
 
 function decimalToTime(value) {
-  if (typeof value !== "number") {
-    return "نامشخص";
-  }
+  if (!Number.isFinite(value)) return I18N.t("common.unknown");
   let totalMinutes = Math.round(value * 24 * 60);
   totalMinutes %= 24 * 60;
-  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
-  const minutes = String(totalMinutes % 60).padStart(2, "0");
-  return toFaDigits(`${hours}:${minutes}`);
+  const locale = state.locale || I18N.getLocale();
+  const clockNumber = new Intl.NumberFormat(I18N.getLocaleMeta(locale).tag, { minimumIntegerDigits: 2, useGrouping: false });
+  return `${clockNumber.format(Math.floor(totalMinutes / 60))}:${clockNumber.format(totalMinutes % 60)}`;
 }
 
 function getNearbyPlaces(station) {
@@ -2864,60 +3274,42 @@ function getSmartAreaCoords(area) {
 }
 
 function findNearestStations() {
-  if (!navigator.geolocation) {
+  if (state.nearbyStatus === "loading") return;
+  const cityId = state.cityId;
+  const requestId = ++state.nearbyRequestId;
+  if (!state.data.stationsList.some((station) => getValidCoordinates(station.latitude, station.longitude))) {
+    state.nearbyStations = [];
+    state.nearbyStatus = "ready";
+    requestRender();
     return;
   }
-
+  if (!navigator.geolocation) {
+    state.nearbyStatus = "unavailable";
+    requestRender();
+    return;
+  }
+  state.nearbyStatus = "loading";
+  state.nearbyStations = [];
+  requestRender();
   navigator.geolocation.getCurrentPosition(
     (position) => {
-      const nearby = getNearestStationsFromCoords(
-        position.coords.latitude,
-        position.coords.longitude,
-        6
-      );
-
-      dom.viewRoot.innerHTML = `
-        <section class="card">
-          <div class="section-header">
-            <h2 class="section-title">نزدیک‌ترین ایستگاه‌ها به شما</h2>
-          </div>
-          <div class="station-list">
-            ${nearby
-              .map(
-                ({ station, distance }) => `
-                  <article class="station-card" style="--station-line-color:${lineConfig[station.lines[0]] ? getLineColor(station.lines[0]) : "var(--accent)"}">
-                    <div class="station-card-top">
-                      <div class="station-card-main">
-                        <div class="station-card-head">
-                          <div>
-                            <span class="station-card-kicker">حدود ${toFaDigits(distance.toFixed(1))} کیلومتر</span>
-                            <strong class="station-card-title">${escapeHtml(station.fa)}</strong>
-                          </div>
-                          <span class="station-card-chevron"><i class="fa-solid fa-angle-left directional-arrow"></i></span>
-                        </div>
-                        ${station.address ? `<div class="station-card-address">${escapeHtml(station.address)}</div>` : ""}
-                      </div>
-                      <div class="station-card-badges">${renderLineBadges(station.lines)}</div>
-                    </div>
-                    <div class="station-card-actions">
-                      <button class="small-button station-action-primary" type="button" data-station="${escapeHtml(station.name)}">
-                        <i class="fa-solid fa-circle-info"></i>
-                        جزئیات
-                      </button>
-                      <button class="small-button station-action-soft" type="button" data-action="set-from-station" data-route-station="${escapeHtml(station.name)}">
-                        <i class="fa-solid fa-location-dot"></i>
-                        مبدا
-                      </button>
-                    </div>
-                  </article>
-                `
-              )
-              .join("")}
-          </div>
-        </section>
-      `;
+      if (state.cityId !== cityId || state.nearbyRequestId !== requestId) return;
+      if (!Number.isFinite(position.coords.latitude) || !Number.isFinite(position.coords.longitude)) {
+        state.nearbyStatus = "error";
+        requestRender();
+        return;
+      }
+      state.nearbyStations = getNearestStationsFromCoords(position.coords.latitude, position.coords.longitude, 6)
+        .map(({ station, distance }) => ({ name: station.name, distance }));
+      state.nearbyStatus = "ready";
+      requestRender();
     },
-    () => {}
+    (error) => {
+      if (state.cityId !== cityId || state.nearbyRequestId !== requestId) return;
+      state.nearbyStatus = error?.code === 1 ? "denied" : error?.code === 3 ? "timeout" : "error";
+      requestRender();
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
   );
 }
 
@@ -2958,14 +3350,12 @@ function getLineColor(lineOrConfig) {
     : null;
   const config = Number.isFinite(lineNumber) ? lineConfig[lineNumber] : lineOrConfig;
   if (state.cityId === "tehran_bus") {
-    const isSecondaryLine = lineNumber === 4;
-    if (state.preferredTheme === "dark") return isSecondaryLine ? "#d8b4fe" : "#c4b5fd";
-    return isSecondaryLine ? "#a855f7" : "#7c3aed";
+    return state.resolvedTheme === "dark" ? (config?.darkColor || "#c4b5fd") : (config?.color || "#7c3aed");
   }
   if (!config?.color) {
     return "var(--accent)";
   }
-  return sanitizeCssColor(state.preferredTheme === "dark" ? config.darkColor || config.color : config.color);
+  return sanitizeCssColor(state.resolvedTheme === "dark" ? config.darkColor || config.color : config.color);
 }
 
 // Line colors are inserted into CSS custom properties. Keep the sink limited
@@ -3287,7 +3677,7 @@ async function buildRouteShareCanvasBlob() {
   context.textAlign = "right";
   context.textBaseline = "middle";
 
-  const dark = state.preferredTheme === "dark";
+  const dark = state.resolvedTheme === "dark";
   const theme = dark
     ? { bg: "#16110c", card: "#221912", surface: "#2a1f17", line: "#4e3928", text: "#fff8ef", muted: "#ddcbb7", accent: "#ffad3d", success: "#57ce81" }
     : { bg: "#fff4e4", card: "#fffdf9", surface: "#fff8ef", line: "#edd6b6", text: "#2b1c10", muted: "#846449", accent: "#ef8c28", success: "#168f4a" };
@@ -3393,7 +3783,7 @@ async function buildRouteShareCanvasBlob() {
 }
 
 function buildRouteShareSvg() {
-  const theme = state.preferredTheme === "dark"
+  const theme = state.resolvedTheme === "dark"
     ? {
         bgTop: "#1c120b",
         bgBottom: "#110b07",
@@ -3575,12 +3965,42 @@ function escapeXml(value) {
     .replaceAll("'", "&apos;");
 }
 
-function applyTheme(theme) {
-  state.preferredTheme = theme;
-  document.documentElement.dataset.theme = theme;
-  safeStorageSet(THEME_STORAGE_KEY, theme);
-  dom.themeButton.innerHTML = theme === "dark" ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
-  dom.themeButton.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+function applyTheme(theme, { persist = true } = {}) {
+  state.preferredTheme = ["light", "dark", "system"].includes(theme) ? theme : "light";
+  state.resolvedTheme = state.preferredTheme === "system" && typeof window.matchMedia === "function"
+    ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : state.preferredTheme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = state.resolvedTheme;
+  if (persist) safeStorageSet(THEME_STORAGE_KEY, state.preferredTheme);
+  dom.themeButton.innerHTML = state.preferredTheme === "system" ? '<i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>'
+    : state.resolvedTheme === "dark" ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>' : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
+  dom.themeButton.setAttribute("aria-label", `${I18N.t("theme.change")}: ${state.preferredTheme === "system" ? I18N.t("theme.system") : I18N.t(`more.${state.preferredTheme}`)}`);
+  dom.themeButton.removeAttribute("aria-pressed");
+  renderThemeMenu();
+}
+
+function renderThemeMenu() {
+  const choices = [["light", I18N.t("more.light")], ["dark", I18N.t("more.dark")], ["system", I18N.t("theme.system")]];
+  dom.themeMenu.setAttribute("role", "dialog");
+  dom.themeMenu.setAttribute("aria-label", I18N.t("more.appearance"));
+  dom.themeMenu.innerHTML = choices.map(([choice, label]) => `<button class="small-button ${state.preferredTheme === choice ? "is-active" : ""}" type="button" data-action="set-theme" data-theme-choice="${choice}" aria-pressed="${state.preferredTheme === choice}">${escapeHtml(label)}</button>`).join("");
+}
+
+function toggleThemeMenu() {
+  if (!dom.themeMenu.hidden) {
+    closeThemeMenu();
+    return;
+  }
+  dom.themeMenu.hidden = false;
+  dom.themeButton.setAttribute("aria-expanded", "true");
+  dom.themeMenu.querySelector('[aria-pressed="true"]')?.focus();
+}
+
+function closeThemeMenu({ restoreFocus = false } = {}) {
+  if (dom.themeMenu.hidden) return;
+  dom.themeMenu.hidden = true;
+  dom.themeButton.setAttribute("aria-expanded", "false");
+  if (restoreFocus) dom.themeButton.focus();
 }
 
 function applyAppLocale(locale, { persist = true, rerender = true } = {}) {
@@ -3589,7 +4009,9 @@ function applyAppLocale(locale, { persist = true, rerender = true } = {}) {
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = I18N.t(element.dataset.i18n);
   });
-  I18N.localizeTree(document.body);
+  localizeAppTree(document.body);
+  syncHeaderAccessibleLabels();
+  applyTheme(state.preferredTheme, { persist: false });
   const metaTitle = I18N.t("meta.title");
   const metaDescription = I18N.t("meta.description");
   document.title = metaTitle;
@@ -3601,16 +4023,6 @@ function applyAppLocale(locale, { persist = true, rerender = true } = {}) {
   setMetaContent('meta[name="twitter:description"]', metaDescription);
   if (!dom.installGuideModal?.classList.contains("is-hidden")) renderInstallGuideContent();
   if (rerender && state.data) requestRender({ force: true });
-}
-
-function toggleTheme() {
-  applyTheme(state.preferredTheme === "dark" ? "light" : "dark");
-  if (!state.data) {
-    if (state.locale) renderCityPicker();
-    else renderLanguagePicker();
-    return;
-  }
-  requestRender();
 }
 
 async function promptInstall() {

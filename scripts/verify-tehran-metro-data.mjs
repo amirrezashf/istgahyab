@@ -14,7 +14,7 @@ function parseWindowBundle(source, globalName) {
 const [provenanceText, scheduleProvenanceText, sourceStationsText, bundleText] = await Promise.all([
   readFile(new URL("data/tehran-data-provenance.json", projectRoot), "utf8"),
   readFile(new URL("data/tehran-schedule-provenance.json", projectRoot), "utf8"),
-  readFile(new URL("other/data-sources/stations.json", projectRoot), "utf8"),
+  readFile(new URL("source-data/stations.json", projectRoot), "utf8"),
   readFile(new URL("data/cities/tehran.bundle.js", projectRoot), "utf8"),
 ]);
 

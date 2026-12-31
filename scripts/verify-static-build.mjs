@@ -16,6 +16,12 @@ const requiredFiles = [
   "data/mashhad-data-provenance.json",
   "data/tehran-data-provenance.json",
   "data/tehran-schedule-provenance.json",
+  "data/tehran-bus-catalog.json",
+  "data/tehran-bus-lines.json",
+  "data/tehran-brt-lines.json",
+  "data/tehran-bus-catalog-provenance.json",
+  "data/tehran-brt-legacy-mapping.json",
+  "data/cities/tehran-regular-bus.bundle.js",
 ];
 
 for (const file of requiredFiles) {
@@ -137,10 +143,12 @@ function routeNeighbors(stations, stationName) {
   });
 }
 
-const generatedRouteFiles = new Set(routeSeoManifest.files.filter((path) => path.includes("-to-") && path.endsWith("/index.html")));
+const generatedRouteFiles = new Set(routeSeoManifest.files.filter((path) => !path.startsWith("tehran-bus/") && path.includes("-to-") && path.endsWith("/index.html")));
+const legacyRouteFiles = new Set(routeSeoManifest.files.filter((path) => path.startsWith("tehran-bus/") && path.includes("-to-") && path.endsWith("/index.html")));
 let reachableRoutePairs = 0;
 for (const entry of readFileSync(new URL("../data/data-manifest.js", import.meta.url), "utf8").matchAll(/"src":"\.\/data\/cities\/([^"?]+)\.bundle\.js/g)) {
   const cityId = entry[1];
+  if (cityId === "tehran-regular-bus") continue;
   const citySlug = cityId.replaceAll("_", "-");
   const citySource = readFileSync(new URL(`../data/cities/${cityId}.bundle.js`, import.meta.url), "utf8");
   const stations = parseCityBundle(citySource).stations || {};
@@ -168,6 +176,26 @@ for (const entry of readFileSync(new URL("../data/data-manifest.js", import.meta
 if (reachableRoutePairs !== generatedRouteFiles.size) {
   throw new Error(`Route SEO coverage mismatch: expected ${reachableRoutePairs}, generated ${generatedRouteFiles.size}`);
 }
+const oldCitySource = readFileSync(new URL("../source-data/cities.bundle.js", import.meta.url), "utf8");
+const oldCityMarker = "window.METRO_PLUS_CITIES =";
+const oldCityIndex = oldCitySource.indexOf(oldCityMarker);
+if (oldCityIndex < 0) throw new Error("Missing legacy BRT source bundle");
+const oldBrtStations = JSON.parse(oldCitySource.slice(oldCityIndex + oldCityMarker.length).trim().replace(/;\s*$/, "")).tehran_bus.stations;
+let oldReachablePairs = 0;
+for (const fromName of Object.keys(oldBrtStations)) {
+  const visited = new Set([fromName]);
+  const queue = [fromName];
+  while (queue.length) for (const next of routeNeighbors(oldBrtStations, queue.shift())) {
+    if (!visited.has(next)) { visited.add(next); queue.push(next); }
+  }
+  for (const toName of visited) {
+    if (toName === fromName) continue;
+    oldReachablePairs += 1;
+    const expected = `tehran-bus/${createStationSlug(fromName)}-to-${createStationSlug(toName)}/index.html`;
+    if (!legacyRouteFiles.has(expected)) throw new Error(`Missing old BRT route URL: ${fromName} -> ${toName}`);
+  }
+}
+if (oldReachablePairs !== legacyRouteFiles.size) throw new Error("Unexpected legacy BRT route URL count");
 const requiredCspDirectives = ["script-src-attr 'none'", "worker-src 'self'", "manifest-src 'self'", "media-src 'self'", "frame-src https://www.openstreetmap.org"];
 for (const directive of requiredCspDirectives) {
   if (!html.includes(directive)) throw new Error(`Missing required CSP directive: ${directive}`);
@@ -189,6 +217,23 @@ const lazyDataManifest = readFileSync(new URL("../data/data-manifest.js", import
 const lazyDataMatch = lazyDataManifest.match(/window\.METRO_PLUS_DATA_MANIFEST = Object\.freeze\(([\s\S]*?)\);/);
 if (!lazyDataMatch) throw new Error("Missing lazy data manifest");
 const lazyData = JSON.parse(lazyDataMatch[1]);
+const busProvenance = JSON.parse(readFileSync(new URL("../data/tehran-bus-catalog-provenance.json", import.meta.url), "utf8"));
+const busCatalog = JSON.parse(readFileSync(new URL("../data/tehran-bus-catalog.json", import.meta.url), "utf8"));
+if (lazyData.busRevision !== busProvenance.revision || lazyData.busSha256 !== busProvenance.sha256
+  || busCatalog.sourceRevision !== busProvenance.revision) throw new Error("Bus manifest/catalog source revision mismatch");
+for (const type of ["bus", "brt"]) {
+  const subset = JSON.parse(readFileSync(new URL(`../data/tehran-${type}-lines.json`, import.meta.url), "utf8"));
+  if (subset.sourceRevision !== busProvenance.revision
+    || JSON.stringify(subset.lines) !== JSON.stringify(busCatalog.lines.filter((line) => line.type === type))) {
+    throw new Error(`${type} list does not match the reviewed bus catalog`);
+  }
+}
+const brtBundle = parseCityBundle(readFileSync(new URL("../data/cities/tehran_bus.bundle.js", import.meta.url), "utf8"));
+const regularBundle = JSON.parse(readFileSync(new URL("../data/cities/tehran-regular-bus.bundle.js", import.meta.url), "utf8")
+  .split("window.METRO_PLUS_REGULAR_BUS_DATA = ")[1].trim().replace(/;\s*$/, ""));
+if (brtBundle.sourceRevision !== busProvenance.revision || regularBundle.sourceRevision !== busProvenance.revision) {
+  throw new Error("Bus route bundles differ from the reviewed snapshot");
+}
 for (const entry of [...Object.values(lazyData.cities || {}), ...Object.values(lazyData.schedules || {})]) {
   if (!entry?.src || !entry?.integrity?.startsWith("sha384-")) throw new Error("Missing lazy-data SRI metadata");
   const file = entry.src.split("?")[0].replace(/^\.\//, "");

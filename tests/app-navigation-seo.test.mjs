@@ -46,6 +46,10 @@ test("keeps public station URLs, locale URLs and JSON-LD deterministic", () => {
     seo.getPublicPageUrl({ page: "stations", cityId: "tehran", locale: "en", domain: "istgahyab.ir" }),
     "https://istgahyab.ir/?lang=en&city=tehran&page=stations"
   );
+  assert.equal(
+    seo.getPublicPageUrl({ page: "station", stationId: "Azadi", cityId: "tehran", locale: "en", domain: "istgahyab.ir" }),
+    "https://istgahyab.ir/?lang=en&city=tehran&page=station&station=Azadi"
+  );
 
   const pageSeo = seo.createPageSeo({
     currentPage: "station",
@@ -64,4 +68,28 @@ test("keeps public station URLs, locale URLs and JSON-LD deterministic", () => {
   assert.match(pageSeo.title, /آزادی/);
   assert.equal(pageSeo.publicPageUrl, "https://istgahyab.ir/stations/tehran/azadi/");
   assert.equal(pageSeo.jsonLd["@graph"][0]["@type"], "TrainStation");
+});
+
+test("regular bus metadata uses its actual app URL and service, while BRT retains public stop pages", () => {
+  const common = {
+    currentPage: "station", detailStation: "bus:6091", station: { fa: "ایستگاه نمونه", latitude: 35.7, longitude: 51.4 },
+    cityId: "tehran_bus", cityName: "Tehran", cityConfig: { transport: "bus" }, roadMode: "bus",
+    appName: "Istgahyab", appDomain: "istgahyab.ir", locale: "en", localeTag: "en", appLabel: "Istgahyab",
+  };
+  const regular = seo.createPageSeo(common);
+  assert.equal(regular.publicPageUrl, "https://istgahyab.ir/?lang=en&city=tehran_bus&mode=bus&page=station&station=bus%3A6091");
+  assert.match(regular.title, /regular bus/);
+  assert.doesNotMatch(regular.title, /bus and BRT/);
+  assert.doesNotMatch(regular.title, /Metro|BRT/);
+  assert.equal(regular.jsonLd["@graph"][0]["@type"], "BusStation");
+  assert.equal(seo.getPublicPageUrl({ page: "lines", cityId: "tehran_bus", mode: "bus", locale: "en", domain: "istgahyab.ir" }), "https://istgahyab.ir/?lang=en&city=tehran_bus&mode=bus&page=lines");
+  const brt = seo.createPageSeo({ ...common, roadMode: "brt", detailStation: "brt:4117" });
+  assert.equal(brt.publicPageUrl, "https://istgahyab.ir/?lang=en&city=tehran_bus&page=station&station=brt%3A4117");
+  assert.match(brt.title, /BRT/);
+  assert.doesNotMatch(brt.title, /BRT BRT/);
+  assert.equal(brt.alternateUrls.fa, "https://istgahyab.ir/stations/tehran-bus/brt-4117/");
+  assert.equal(brt.alternateUrls.en, brt.publicPageUrl);
+  assert.equal(brt.alternateUrls["x-default"], brt.alternateUrls.fa);
+  const turkishLines = seo.createPageSeo({ ...common, currentPage: "lines", detailStation: null, station: null, roadMode: "bus", locale: "tr", localeTag: "tr-TR" });
+  assert.match(turkishLines.title, /Tahran normal otobüs hatları/);
 });

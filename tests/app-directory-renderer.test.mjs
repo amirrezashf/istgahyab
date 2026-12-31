@@ -24,7 +24,7 @@ const context = {
     linesPreselected: true,
     data: { stationsList: stations, lines: { 2: { main: [stations[1]], branch: [] }, 4: { main: [stations[0]], branch: [] }, 6: { main: [stations[1]], branch: [] } } },
   },
-  I18N: { t: (key, values = {}) => values.transport ? `${values.transport} stations` : key },
+  I18N: { t: (key, values = {}) => values.transport ? `${values.transport} stations` : key, plural: (_key, count) => `${count} ایستگاه` },
   CITY_CONFIG: { tehran: { transport: "metro" } },
   lineConfig,
   fmt: new Intl.NumberFormat("fa-IR"),
@@ -51,4 +51,39 @@ test("renders directory and line pages from an explicit context without mutating
   assert.match(lines, /line-station-item/);
   assert.match(renderer.renderLineBadges(context, [2, 6]), /خط ۲/);
   assert.equal(JSON.stringify(context.state), before);
+});
+
+test("renders six facility filters and marks only the selected facility as pressed", () => {
+  const activeContext = { ...context, state: { ...context.state, stationFacilityFilter: "prayerRoom" } };
+  const directory = renderer.renderStationsPage(activeContext);
+  const filters = [...directory.matchAll(/data-facility="([^"]+)" aria-pressed="(true|false)"/g)];
+
+  assert.deepEqual(filters.map(([, facility]) => facility), [
+    "elevator", "wc", "atm", "bicycleParking", "prayerRoom", "cleanFood",
+  ]);
+  assert.deepEqual(filters.filter(([, , pressed]) => pressed === "true").map(([, facility]) => facility), ["prayerRoom"]);
+});
+
+test("opens the only line without a selection and preserves multi-line selection", () => {
+  const singleLineContext = {
+    ...context,
+    lineConfig: { 4: lineConfig[4] },
+    state: {
+      ...context.state,
+      selectedLine: null,
+      linesPreselected: false,
+      data: { ...context.state.data, lines: { 4: context.state.data.lines[4] } },
+    },
+  };
+  const before = JSON.stringify(singleLineContext.state);
+  const singleLinePage = renderer.renderLinesPage(singleLineContext);
+  assert.match(singleLinePage, /class="line-showcase"/);
+  assert.match(singleLinePage, /line-station-item/);
+  assert.doesNotMatch(singleLinePage, /class="line-selector-grid"|lines-empty-state/);
+  assert.equal(JSON.stringify(singleLineContext.state), before);
+
+  const multipleLinesPage = renderer.renderLinesPage({ ...context, state: { ...context.state, selectedLine: null, linesPreselected: false } });
+  assert.match(multipleLinesPage, /class="line-selector-grid"/);
+  assert.match(multipleLinesPage, /lines-empty-state/);
+  assert.doesNotMatch(multipleLinesPage, /class="line-showcase"/);
 });

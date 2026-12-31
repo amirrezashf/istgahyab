@@ -6,7 +6,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "lint": "node --check app.js && node --check app-runtime.js && node --check app-storage.js && node --check app-state.js && node --check app-data.js && node --check app-search.js && node --check app-routing.js && node --check app-navigation.js && node --check app-seo.js && node --check app-directory-renderer.js && node --check app-station-renderer.js && node --check app-route-renderer.js && node --check app-ui-controller.js && node --check offline-data.js && node --check route-timing.js && node --check i18n.js && node --check haptics.js && node --check scripts/build-city-data.mjs && node --check scripts/station-seo-pages.mjs && node --check scripts/route-seo-pages.mjs && node --check scripts/package-release.mjs && node --check scripts/verify-live-seo.mjs && node --check scripts/sync-mashhad-metro-data.mjs",
+    "lint": "node --check app.js && node --check app-runtime.js && node --check app-storage.js && node --check app-state.js && node --check app-data.js && node --check app-search.js && node --check app-routing.js && node --check app-navigation.js && node --check app-seo.js && node --check app-directory-renderer.js && node --check app-station-renderer.js && node --check app-route-renderer.js && node --check app-ui-controller.js && node --check offline-data.js && node --check route-timing.js && node --check i18n.js && node --check haptics.js && node --check scripts/build-city-data.mjs && node --check scripts/source-data-integrity.mjs && node --check scripts/tehran-bus-data-quality.mjs && node --check scripts/build-tehran-bus-catalog.mjs && node --check scripts/update-tehran-bus-data.mjs && node --check scripts/station-seo-pages.mjs && node --check scripts/route-seo-pages.mjs && node --check scripts/package-release.mjs && node --check scripts/verify-live-seo.mjs && node --check scripts/sync-tehran-metro-data.mjs && node --check scripts/sync-mashhad-metro-data.mjs",
     "typecheck": "node --check app.js && node --check app-runtime.js && node --check app-storage.js && node --check app-state.js && node --check app-data.js && node --check app-search.js && node --check app-routing.js && node --check app-navigation.js && node --check app-seo.js && node --check app-directory-renderer.js && node --check app-station-renderer.js && node --check app-route-renderer.js && node --check app-ui-controller.js && node --check offline-data.js && node --check route-timing.js && node --check i18n.js && node --check haptics.js && node --check scripts/build-city-data.mjs && node --check scripts/station-seo-pages.mjs && node --check scripts/route-seo-pages.mjs && node --check scripts/verify-live-seo.mjs && node --check scripts/sync-mashhad-metro-data.mjs",
     "test": "node --test tests/*.test.mjs",
     "sync:tehran-data": "node scripts/sync-tehran-metro-data.mjs",
@@ -16,18 +16,21 @@
     "build:data": "node scripts/build-lazy-data.mjs",
     "build:station-seo": "node scripts/station-seo-pages.mjs",
     "build:route-seo": "node scripts/route-seo-pages.mjs",
-    "build": "npm run build:data && npm run refresh:sri && npm run build:station-seo && npm run build:route-seo && node scripts/verify-static-build.mjs",
+    "build:bus-catalog": "node scripts/build-tehran-bus-catalog.mjs",
+    "prepare:tehran-bus": "node scripts/update-tehran-bus-data.mjs prepare",
+    "accept:tehran-bus": "node scripts/update-tehran-bus-data.mjs accept",
+    "build": "npm run build:bus-catalog && npm run build:data && npm run refresh:sri && npm run build:station-seo && npm run build:route-seo && node scripts/verify-static-build.mjs",
     "package:release": "npm run build && node scripts/package-release.mjs",
     "audit:seo:live": "node scripts/verify-live-seo.mjs",
     "audit:coordinates": "node scripts/verify-station-coordinates.mjs",
     "test:contract": "node --test tests/app.contract.test.mjs",
-    "test:e2e": "playwright test tests/app.e2e.spec.mjs tests/file-mode.e2e.spec.mjs tests/city-storage.e2e.spec.mjs tests/bootstrap-recovery.e2e.spec.mjs tests/map-image.e2e.spec.mjs tests/street-map.e2e.spec.mjs",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "test:offline": "playwright test tests/offline.e2e.spec.mjs",
     "test:visual": "playwright test tests/visual.e2e.spec.mjs",
     "test:lighthouse": "node scripts/run-lighthouse.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
-    "lighthouse": "13.6.0"
+    "lighthouse": "13.9.1"
   }
 }

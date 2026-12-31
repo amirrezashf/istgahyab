@@ -39,6 +39,14 @@ test("station SEO pages expose an indexable canonical page with real station con
   assert.match(html, /35\.804501/);
   assert.match(html, /قیطریه/);
   assert.match(html, /\?city=tehran&amp;page=station&amp;station=Tajrish/);
+  assert.doesNotMatch(html, /مختصات ایستگاه از/);
+});
+
+test("station SEO pages credit OSM for sourced Shiraz and Tabriz coordinates", () => {
+  for (const id of ["shiraz", "tabriz"]) {
+    const html = renderStationSeoPage({ city: { id, name: id, type: "metro" }, station: tajrish, stations: { Tajrish: tajrish } });
+    assert.match(html, /مختصات ایستگاه از <a href="https:\/\/www\.openstreetmap\.org\/copyright"/);
+  }
 });
 
 test("station SEO pages escape data and omit invalid geographic markup", () => {
@@ -86,6 +94,7 @@ test("BRT station pages use bus-specific structured data", () => {
 
   assert.match(html, /"@type":"BusStation"/);
   assert.doesNotMatch(html, /"@type":"TrainStation"/);
+  assert.match(html, /\?city=tehran_bus&amp;mode=brt&amp;page=station/);
 });
 
 test("station slugs remain stable, lowercase, and URL-safe", () => {

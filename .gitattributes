@@ -1,1 +1,4 @@
 other/data-sources/** -text whitespace=-trailing-space
+source-data/** -text whitespace=-trailing-space
+stations/** whitespace=-trailing-space
+routes/** whitespace=-trailing-space

@@ -1,0 +1,322 @@
+{
+  "source": "OpenStreetMap via Overpass API",
+  "snapshot": "2026-12-27T08:26:18Z",
+  "license": "ODbL-1.0",
+  "query": "https://overpass.kumi.systems/api/interpreter",
+  "selection": "Explicitly matched main railway=station nodes to existing station names; not entrances or nearby unrelated stops.",
+  "cities": {
+    "shiraz": {
+      "شیراز-1": {
+        "osmNode": 5163318951,
+        "osmName": "ایستگاه مترو شهید دستغیب",
+        "latitude": 29.5517273,
+        "longitude": 52.5991287,
+        "stationName": "شهید دستغیب"
+      },
+      "شیراز-2": {
+        "osmNode": 7756716285,
+        "osmName": "ایستگاه مترو شهید دوران",
+        "latitude": 29.5586872,
+        "longitude": 52.5945809,
+        "stationName": "شهید دوران"
+      },
+      "شیراز-3": {
+        "osmNode": 13196689032,
+        "osmName": "ایستگاه مترو فرصت شیرازی",
+        "latitude": 29.5649631,
+        "longitude": 52.5904477,
+        "stationName": "فرصت شیرازی"
+      },
+      "شیراز-4": {
+        "osmNode": 13196689031,
+        "osmName": "ایستگاه مترو جانبازان",
+        "latitude": 29.5723303,
+        "longitude": 52.5853246,
+        "stationName": "جانبازان"
+      },
+      "شیراز-5": {
+        "osmNode": 13196689030,
+        "osmName": "ایستگاه مترو غدیر",
+        "latitude": 29.5806826,
+        "longitude": 52.5791945,
+        "stationName": "غدیر"
+      },
+      "شیراز-6": {
+        "osmNode": 6678130962,
+        "osmName": "ایستگاه مترو رازی",
+        "latitude": 29.5874592,
+        "longitude": 52.5742169,
+        "stationName": "رازی"
+      },
+      "شیراز-7": {
+        "osmNode": 13200463967,
+        "osmName": "ایستگاه مترو فضیلت",
+        "latitude": 29.5961373,
+        "longitude": 52.5678755,
+        "stationName": "فضیلت"
+      },
+      "شیراز-8": {
+        "osmNode": 13200210530,
+        "osmName": "ایستگاه مترو شهید کاوه",
+        "latitude": 29.6029027,
+        "longitude": 52.5628918,
+        "stationName": "کاوه"
+      },
+      "شیراز-9": {
+        "osmNode": 13200211527,
+        "osmName": "ایستگاه مترو ولیعصر",
+        "latitude": 29.6082344,
+        "longitude": 52.5585197,
+        "stationName": "ولیعصر"
+      },
+      "شیراز-10": {
+        "osmNode": 13200231566,
+        "osmName": "ایستگاه مترو وکیل الرعایا",
+        "latitude": 29.6124141,
+        "longitude": 52.5517783,
+        "stationName": "وکیل الرعایا"
+      },
+      "شیراز-11": {
+        "osmNode": 13200207828,
+        "osmName": "ایستگاه مترو زندیه",
+        "latitude": 29.6189133,
+        "longitude": 52.540672,
+        "stationName": "زندیه"
+      },
+      "شیراز-12": {
+        "osmNode": 5161029888,
+        "osmName": "ایستگاه مترو امام حسین",
+        "latitude": 29.6240701,
+        "longitude": 52.5319584,
+        "stationName": "امام حسین"
+      },
+      "شیراز-13": {
+        "osmNode": 5161029887,
+        "osmName": "ایستگاه مترو نمازی",
+        "latitude": 29.6314651,
+        "longitude": 52.519741,
+        "stationName": "نمازی"
+      },
+      "شیراز-14": {
+        "osmNode": 5161029885,
+        "osmName": "ایستگاه مترو شهید آوینی",
+        "latitude": 29.631904,
+        "longitude": 52.5119815,
+        "stationName": "شهید آوینی"
+      },
+      "شیراز-15": {
+        "osmNode": 5161029884,
+        "osmName": "ایستگاه مترو شهید مطهری",
+        "latitude": 29.6374262,
+        "longitude": 52.5027545,
+        "stationName": "شهید مطهری"
+      },
+      "شیراز-16": {
+        "osmNode": 13196689027,
+        "osmName": "ایستگاه مترو قصردشت",
+        "latitude": 29.6552369,
+        "longitude": 52.4854204,
+        "stationName": "قصردشت"
+      },
+      "شیراز-17": {
+        "osmNode": 13196689029,
+        "osmName": "ایستگاه مترو شاهد",
+        "latitude": 29.6662456,
+        "longitude": 52.4865241,
+        "stationName": "شاهد"
+      },
+      "شیراز-18": {
+        "osmNode": 5161029883,
+        "osmName": "ایستگاه مترو میرزای شیرازی",
+        "latitude": 29.6863672,
+        "longitude": 52.4732597,
+        "stationName": "میرزای‌شیرازی"
+      },
+      "شیراز-19": {
+        "osmNode": 5161029882,
+        "osmName": "ایستگاه مترو دکتر شریعتی",
+        "latitude": 29.6827061,
+        "longitude": 52.4650396,
+        "stationName": "دکتر شریعتی"
+      },
+      "شیراز-20": {
+        "osmNode": 5161029881,
+        "osmName": "ایستگاه مترو احسان",
+        "latitude": 29.6782824,
+        "longitude": 52.454714,
+        "stationName": "احسان"
+      },
+      "شیراز-21": {
+        "osmNode": 11362701858,
+        "osmName": "ایستگاه مترو قهرمانان",
+        "latitude": 29.5701791,
+        "longitude": 52.4965036,
+        "stationName": "قهرمانان"
+      },
+      "شیراز-22": {
+        "osmNode": 11362701838,
+        "osmName": "ایستگاه مترو شهدای عادل آباد",
+        "latitude": 29.5803673,
+        "longitude": 52.5063302,
+        "stationName": "شهدای عادل‌آباد"
+      },
+      "شیراز-23": {
+        "osmNode": 11672415726,
+        "osmName": "ایستگاه مترو دولت",
+        "latitude": 29.5882256,
+        "longitude": 52.5081335,
+        "stationName": "دولت"
+      },
+      "شیراز-24": {
+        "osmNode": 11672415727,
+        "osmName": "ایستگاه مترو رحمت",
+        "latitude": 29.5974761,
+        "longitude": 52.5107135,
+        "stationName": "رحمت"
+      },
+      "شیراز-25": {
+        "osmNode": 11362701839,
+        "osmName": "ایستگاه مترو بسیج",
+        "latitude": 29.6039128,
+        "longitude": 52.5158273,
+        "stationName": "بسیج"
+      },
+      "شیراز-26": {
+        "osmNode": 13735049175,
+        "osmName": "ایستگاه مترو استقلال",
+        "latitude": 29.6139309,
+        "longitude": 52.5237246,
+        "stationName": "استقلال"
+      }
+    },
+    "tabriz": {
+      "تبریز-1": {
+        "osmNode": 5160940295,
+        "osmName": "ایستگاه مترو ائل‌گلی",
+        "latitude": 38.0200988,
+        "longitude": 46.3636592,
+        "stationName": "ائل گؤلی"
+      },
+      "تبریز-2": {
+        "osmNode": 5160940291,
+        "osmName": "ایستگاه مترو سهند",
+        "latitude": 38.0299908,
+        "longitude": 46.3607778,
+        "stationName": "سهند"
+      },
+      "تبریز-3": {
+        "osmNode": 5160940287,
+        "osmName": "ایستگاه مترو امام رضا",
+        "latitude": 38.0401212,
+        "longitude": 46.3555687,
+        "stationName": "امام رضا (ع)"
+      },
+      "تبریز-4": {
+        "osmNode": 5160940285,
+        "osmName": "ایستگاه مترو خیام",
+        "latitude": 38.0470381,
+        "longitude": 46.3519889,
+        "stationName": "خیام"
+      },
+      "تبریز-5": {
+        "osmNode": 5160940302,
+        "osmName": "ایستگاه متر�� ۲۹ بهمن",
+        "latitude": 38.0542667,
+        "longitude": 46.3469691,
+        "stationName": "۲۹ بهمن"
+      },
+      "تبریز-6": {
+        "osmNode": 5160940303,
+        "osmName": "ایستگاه مترو استاد شهریار",
+        "latitude": 38.0606209,
+        "longitude": 46.3409655,
+        "stationName": "استاد شهریار"
+      },
+      "تبریز-7": {
+        "osmNode": 5188802228,
+        "osmName": "ایستگاه مترو دانشگاه",
+        "latitude": 38.0643922,
+        "longitude": 46.3301444,
+        "stationName": "دانشگاه"
+      },
+      "تبریز-8": {
+        "osmNode": 5188802227,
+        "osmName": "ایستگاه مترو ابرسان",
+        "latitude": 38.0671693,
+        "longitude": 46.3203838,
+        "stationName": "آبرسان"
+      },
+      "تبریز-9": {
+        "osmNode": 6361357546,
+        "osmName": "ایستگاه مترو میدان قطب",
+        "latitude": 38.0694219,
+        "longitude": 46.3128293,
+        "stationName": "سالار ملی (قطب)"
+      },
+      "تبریز-10": {
+        "osmNode": 5166881726,
+        "osmName": "ایستگاه مترو چهار راه منصور-بهشتی",
+        "latitude": 38.0717971,
+        "longitude": 46.3047819,
+        "stationName": "شهید بهشتی (ره)"
+      },
+      "تبریز-11": {
+        "osmNode": 5188802234,
+        "osmName": "ایستگاه مترو میدان ساعت",
+        "latitude": 38.0740624,
+        "longitude": 46.2969295,
+        "stationName": "میدان ساعت"
+      },
+      "تبریز-12": {
+        "osmNode": 7748134386,
+        "osmName": "ایستگاه مترو میدان کهن",
+        "latitude": 38.0765646,
+        "longitude": 46.2890562,
+        "stationName": "میدان کهن"
+      },
+      "تبریز-13": {
+        "osmNode": 8488079105,
+        "osmName": "ایستگاه مترو قونقا",
+        "latitude": 38.076243,
+        "longitude": 46.279266,
+        "stationName": "قونقا"
+      },
+      "تبریز-14": {
+        "osmNode": 8488079106,
+        "osmName": "ایستگاه مترو گازران",
+        "latitude": 38.0675882,
+        "longitude": 46.27138,
+        "stationName": "گازران"
+      },
+      "تبریز-15": {
+        "osmNode": 8488079108,
+        "osmName": "ایستگاه مترو لاله",
+        "latitude": 38.0632221,
+        "longitude": 46.2617062,
+        "stationName": "لاله"
+      },
+      "تبریز-16": {
+        "osmNode": 8488079107,
+        "osmName": "ایستگاه مترو میدان امام حسین",
+        "latitude": 38.0564401,
+        "longitude": 46.2479398,
+        "stationName": "امام حسین (ع)"
+      },
+      "تبریز-17": {
+        "osmNode": 11422376849,
+        "osmName": "ایستگاه مترو شهید باکری",
+        "latitude": 38.0541455,
+        "longitude": 46.2407376,
+        "stationName": "شهید باکری"
+      },
+      "تبریز-18": {
+        "osmNode": 7917689144,
+        "osmName": "ایستگاه مترو نور",
+        "latitude": 38.051716,
+        "longitude": 46.2312823,
+        "stationName": "نور"
+      }
+    }
+  },
+  "licenseUrl": "https://www.openstreetmap.org/copyright"
+}
