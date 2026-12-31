@@ -4,7 +4,7 @@ async function openBusRoute(page, from, to, locale = "fa") {
   await page.addInitScript(({ language }) => {
     localStorage.setItem("istgahyab-city", "tehran_bus");
     localStorage.setItem("istgahyab-locale-v1", language);
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   }, { language: locale });
   await page.goto(`/?city=tehran_bus&lang=${locale}#route?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   await expect(page.locator(".route-card")).toBeVisible({ timeout: 10_000 });
@@ -54,7 +54,7 @@ test("old favorites and recent route endpoints resolve to source codes", async (
 test("an old static route URL opens the reviewed route in the new planner", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/routes/tehran-bus/chaharrah-e-tehranpars-to-dariush/");
   await expect(page.locator("main h1")).toContainText("مسیر قدیمی");

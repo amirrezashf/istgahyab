@@ -4,7 +4,7 @@ test("road navigation labels track mode and locale while metro keeps its label",
   await page.setViewportSize({ width: 320, height: 640 });
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran_bus&lang=en&page=lines");
   await expect(page.locator('.bottom-nav [data-nav="lines"]')).toContainText("BRT lines");
@@ -20,7 +20,7 @@ test("road navigation labels track mode and locale while metro keeps its label",
 test("bus pages expose mode-correct metadata and settings without metro-only contacts", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran_bus&mode=bus&lang=en&page=lines");
   await expect(page).toHaveTitle(/regular bus/);
@@ -41,7 +41,7 @@ test("bus pages expose mode-correct metadata and settings without metro-only con
 test("home shortcuts use the selected service after road mode and city changes", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran_bus&mode=brt&lang=en&page=home");
   await expect(page.locator('.quick-grid [data-nav="lines"]')).toContainText("BRT lines");
@@ -56,7 +56,7 @@ test("home shortcuts use the selected service after road mode and city changes",
 test("a late city response cannot replace a later selection", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.route("**/data/cities/mashhad.bundle.js*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -75,7 +75,7 @@ test("a late city response cannot replace a later selection", async ({ page }) =
 test("a stalled city asset ends in a retryable error", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/");
   await page.clock.install();
@@ -91,7 +91,7 @@ test("short road picker keeps a scrollable result area and reachable last item",
   await page.setViewportSize({ width: 320, height: 640 });
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran_bus&mode=bus&lang=fa&page=route");
   await page.locator('[data-action="pick-from"]').click();
@@ -114,7 +114,7 @@ test("short road picker keeps a scrollable result area and reachable last item",
 test("changing language preserves an active bus journey and localizes the picker", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran_bus&mode=bus&lang=en#route?from=bus%3A6091&to=bus%3A5768");
   await page.locator('[data-action="find-route"]').click();

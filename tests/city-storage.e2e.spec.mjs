@@ -4,7 +4,7 @@ async function openCity(page, cityId) {
   await page.addInitScript(({ city }) => {
     localStorage.setItem("istgahyab-city", city);
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   }, { city: cityId });
   await page.goto("/#route");
 }
@@ -14,7 +14,7 @@ test("keeps saved stations and recent searches isolated per city while migrating
     if (!localStorage.getItem("istgahyab-city")) {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       localStorage.setItem("istgahyab-home-station-tehran", "Tajrish");
       localStorage.setItem("istgahyab-favorite-stations-tehran", JSON.stringify(["Tajrish"]));
       localStorage.setItem("istgahyab-recents-tehran", JSON.stringify(["Tajrish"]));

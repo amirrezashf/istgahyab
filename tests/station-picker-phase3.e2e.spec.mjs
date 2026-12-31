@@ -5,7 +5,7 @@ async function openRoute(page, { locale = "fa", theme = "light", path = "/#route
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", locale);
     localStorage.setItem("istgahyab-theme", theme);
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
     localStorage.setItem("istgahyab-home-station-tehran", "Tehranpars");
     localStorage.setItem("istgahyab-favorite-stations-tehran", JSON.stringify(["Tajrish"]));
     localStorage.removeItem("istgahyab-work-station-tehran");

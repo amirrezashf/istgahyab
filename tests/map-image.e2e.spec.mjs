@@ -6,7 +6,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await page.addInitScript(() => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     });
     await page.goto("/#map");
     const image = page.locator(".static-map-card img");

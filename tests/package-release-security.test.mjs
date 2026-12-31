@@ -32,7 +32,7 @@ test("release packaging rejects unexpected public files and keeps the required Z
     await assert.rejects(run(process.execPath, [script], { env }), /Unexpected asset file: assets\/debug.map/);
     await rm(join(temporary, "assets", "debug.map"));
     await run(process.execPath, [script], { env });
-    const { stdout } = await run("unzip", ["-Z1", join(temporary, "releases/istgahyab-v3.0.0.zip")]);
+    const { stdout } = await run("unzip", ["-Z1", join(temporary, "releases/istgahyab-v3.1.0.zip")]);
     const files = stdout.trim().split("\n");
     for (const required of [".htaccess", "index.html", "sw.js", "assets/fonts/dana/dana-fanum-regular.woff2", "assets/fonts/fontawesome/webfonts/fa-solid-900.woff2", "data/map.png", "data/tehran-data-provenance.json", "data/tehran-bus-catalog.json", "data/tehran-bus-lines.json", "data/tehran-brt-lines.json", "data/cities/tehran-regular-bus.bundle.js", "data/mashhad-data-provenance.json", "data/cities/mashhad.bundle.js", "data/schedules/tehran-line-7.bundle.js", "stations/index.html", "routes/index.html"]) {
       assert.ok(files.includes(required), required);

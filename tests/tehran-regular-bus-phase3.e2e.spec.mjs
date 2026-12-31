@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 async function openRegularRoute(page, locale = "en") {
   await page.addInitScript(({ language }) => {
     localStorage.setItem("istgahyab-locale-v1", language);
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   }, { language: locale });
   await page.goto(`/?city=tehran_bus&mode=bus&lang=${locale}#route?from=bus%3A6091&to=bus%3A5768`);
   await expect(page.locator(".route-card")).toBeVisible({ timeout: 15_000 });
@@ -29,7 +29,7 @@ for (const locale of ["fa", "ar", "en", "tr"]) {
 }
 
 test("BRT startup does not download regular bus graph and mode switch loads it", async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.0.0"); });
+  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.1.0"); });
   const fetched = [];
   page.on("request", (request) => fetched.push(request.url()));
   await page.goto("/?city=tehran_bus&lang=en#route");
@@ -41,7 +41,7 @@ test("BRT startup does not download regular bus graph and mode switch loads it",
 });
 
 test("in-app line stop choice opens the matching station", async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.0.0"); });
+  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.1.0"); });
   await page.goto("/?city=tehran_bus&mode=bus&lang=en&page=lines");
   await page.locator('.line-option[data-line="201"]').click();
   await page.locator(".line-route-card .line-station-item").first().click();
@@ -49,7 +49,7 @@ test("in-app line stop choice opens the matching station", async ({ page }) => {
 });
 
 test("mixed regular bus and BRT journey labels both services without inventing a timetable", async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.0.0"); });
+  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.1.0"); });
   await page.goto("/?city=tehran_bus&mode=bus&lang=en#route?from=brt%3A1029&to=brt%3A1094");
   await expect(page.locator(".route-card")).toBeVisible({ timeout: 15_000 });
   await page.locator('[data-action="find-route"]').click();
@@ -88,7 +88,7 @@ test("regular bus route remains available offline after its data loads", async (
 test("first offline bus request reports missing data after the shell was installed", async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: "allow" });
   const page = await context.newPage();
-  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.0.0"); });
+  await page.addInitScript(() => { localStorage.setItem("istgahyab-locale-v1", "en"); localStorage.setItem("istgahyab-seen-release", "3.1.0"); });
   await page.goto("/?city=tehran_bus&lang=en#route");
   await expect(page.locator(".route-card")).toBeVisible();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
@@ -128,7 +128,7 @@ for (const [locale, number, feeder, express, special, appFeeder, stationLabel, f
     if (["fa", "tr"].includes(locale)) await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(({ language }) => {
       localStorage.setItem("istgahyab-locale-v1", language);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, { language: locale });
     await page.goto(`/?city=tehran_bus&mode=bus&lang=${locale}#lines`);
     await page.locator('.line-option[data-line="400"]').click();

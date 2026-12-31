@@ -25,7 +25,7 @@ const offlineData = globalThis.ISTGAHYAB_OFFLINE_DATA;
 
 test("keeps static app configuration behind a single stable runtime boundary", () => {
   assert.equal(Object.isFrozen(appRuntime), true);
-  assert.equal(appRuntime.APP_VERSION, "3.0.0");
+  assert.equal(appRuntime.APP_VERSION, "3.1.0");
   assert.equal(appRuntime.CITY_CONFIG.tehran.names.en, "Tehran and Karaj");
   assert.equal(appRuntime.tehranLineConfig[1].endpointsFa[0], "تجریش");
   assert.equal(appRuntime.SMART_ROUTE_AREA_OPTIONS.some((area) => area.id === "tehranpars"), true);

@@ -20,7 +20,7 @@ test("requires language selection before city selection on first entry", async (
 test("restores a shared route selection without calculating before explicit confirmation", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route?city=tehran&from=Tajrish&to=Gheytariyeh");
 
@@ -35,7 +35,7 @@ test("contains an unknown hash in the safe hero fallback", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#this-route-does-not-exist");
 
@@ -61,7 +61,7 @@ for (const scenario of [
         localStorage.setItem("istgahyab-city", "tehran");
         localStorage.setItem("istgahyab-locale-v1", locale);
         localStorage.setItem("istgahyab-theme", theme);
-        localStorage.setItem("istgahyab-seen-release", "3.0.0");
+        localStorage.setItem("istgahyab-seen-release", "3.1.0");
         Object.defineProperty(navigator, "geolocation", {
           configurable: true,
           value: { getCurrentPosition(onSuccess) { globalThis.completeNearestLocation = onSuccess; } },
