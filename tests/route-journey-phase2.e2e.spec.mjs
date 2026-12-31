@@ -10,7 +10,7 @@ class RouteJourney {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", chosenLocale);
       localStorage.setItem("istgahyab-theme", chosenTheme);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, { locale, theme });
     await this.page.goto(`/#route?city=tehran&from=${from}&to=${to}`);
     await this.page.locator('[data-action="find-route"]').click();

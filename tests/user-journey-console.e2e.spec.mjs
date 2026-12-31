@@ -29,7 +29,7 @@ for (const city of cities) {
     await page.addInitScript((cityId) => {
       localStorage.setItem("istgahyab-city", cityId);
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, city);
     await page.goto("/#route");
     await expect(page.locator(".route-planner-card")).toBeVisible();
@@ -76,7 +76,7 @@ for (const locale of ["fa", "ar", "en", "tr"]) {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
       localStorage.setItem("istgahyab-theme", "dark");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, locale);
     await page.goto("/#route");
     await expect(page.locator("html")).toHaveAttribute("lang", { fa: "fa-IR", ar: "ar", en: "en", tr: "tr-TR" }[locale]);
@@ -97,7 +97,7 @@ test("keeps manual route selection available when location access is denied", as
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: { getCurrentPosition(_success, failure) { failure({ code: 1 }); } },

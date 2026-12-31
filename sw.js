@@ -1,4 +1,4 @@
-const CACHE_NAME = "istgahyab-v173-c0e5d45b0adb";
+const CACHE_NAME = "istgahyab-v173-4b6e837bd025";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,7 @@ const APP_ASSETS = [
   "./style.css?v=redesign-5",
   "./redesign.css?v=redesign-56",
   "./components.css?v=3.0.0-r12",
-  "./app-runtime.js?v=3.0.0-r1&h=870e95133e8b6428",
+  "./app-runtime.js?v=3.0.0-r1&h=f57852b0ca184936",
   "./app-storage.js?v=2.6.1-r1&h=688f217a2280d657",
   "./app-state.js?v=2.6.1-r1&h=b2b9b18b87a07fb3",
   "./app-data.js?v=2.6.1-r1&h=9c28ccee4f40349c",
@@ -22,10 +22,10 @@ const APP_ASSETS = [
   "./route-timing.js?v=3.0.0-r2&h=7f37adc8c8a7a9ea",
   "./route-seo.css",
   "./app.js?v=3.0.0-r9&h=db9f8bf1e9f43fd2",
-  "./i18n.js?v=3.0.0-r5&h=ec05336cb5b65177",
+  "./i18n.js?v=3.0.0-r5&h=903bddd2736126b4",
   "./haptics.js?v=2.4.1&h=b39fd731277e1714",
   "./manifest.webmanifest",
-  "./data/data-manifest.js?v=3.0.0-r1&h=470638431b2da328",
+  "./data/data-manifest.js?v=3.0.0-r1&h=8ceb529703dd0680",
   "./data/mashhad-data-provenance.json",
   "./data/tehran-data-provenance.json",
   "./data/tehran-schedule-provenance.json",

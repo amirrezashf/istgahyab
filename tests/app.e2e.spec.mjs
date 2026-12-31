@@ -4,7 +4,7 @@ async function openTehran(page, path = "/#route") {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto(path);
   await expect(page.locator("#viewRoot .route-card, #viewRoot .station-directory, #viewRoot .detail-hero, #viewRoot .smart-route-unavailable, #viewRoot .more-settings-card, #viewRoot .hero-card").first()).toBeVisible({ timeout: 8_000 });
@@ -13,7 +13,7 @@ async function openTehran(page, path = "/#route") {
 async function openTehranBus(page, path = "/#route") {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran_bus");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto(path);
   await expect(page.locator("#viewRoot .route-card, #viewRoot .station-directory").first()).toBeVisible({ timeout: 8_000 });
@@ -23,7 +23,7 @@ async function openCity(page, cityId, path = "/#map") {
   await page.addInitScript(({ city }) => {
     localStorage.setItem("istgahyab-city", city);
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   }, { city: cityId });
   await page.goto(path);
   await expect(page.locator("#viewRoot .static-map-card")).toBeVisible({ timeout: 8_000 });
@@ -123,7 +123,7 @@ test("shows seven Shiraz line 2 stations and routes through Imam Hossein", async
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "shiraz");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#lines");
   await expect(page.locator('.line-option[data-line="2"]')).toBeVisible();
@@ -390,7 +390,7 @@ test("shows the separate iOS Safari installation and update path when no native 
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route");
   await expect(page.locator("#installButton")).toBeVisible({ timeout: 8_000 });
@@ -408,7 +408,7 @@ test("keeps the city from a shared hash route while a fresh visitor chooses only
   await page.addInitScript(() => {
     localStorage.removeItem("istgahyab-city");
     localStorage.removeItem("istgahyab-locale-v1");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route?city=tehran&from=Ayatollah+Taleghani&to=Imam+Hossein");
 
@@ -426,7 +426,7 @@ test("opens a direct station URL with working navigation after first-run languag
   await page.addInitScript(() => {
     localStorage.removeItem("istgahyab-city");
     localStorage.removeItem("istgahyab-locale-v1");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=tehran&page=station&station=Tajrish");
   await expect(page.locator(".language-picker")).toBeVisible({ timeout: 8_000 });
@@ -444,7 +444,7 @@ test("opens a direct station URL with working navigation after first-run languag
 test("opens the Esfahan line from its direct Lines URL without a line-selection step", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/?city=esfahan&page=lines");
   await expect(page.locator(".line-showcase-title")).toBeVisible({ timeout: 8_000 });
@@ -456,7 +456,7 @@ test("opens the Esfahan line from its direct Lines URL without a line-selection 
 test("retries a city after a transient data-load failure", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   let attempts = 0;
   await page.route("**/data/cities/esfahan.bundle.js*", (route) => {
@@ -542,7 +542,7 @@ test("keeps Dana as the interface font in every supported locale", async ({ brow
     await page.addInitScript((currentLocale) => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       const NativeDate = Date;
       class InServiceDate extends NativeDate {
         constructor(...args) {
@@ -568,7 +568,7 @@ test("mirrors core route controls exactly once between RTL and LTR", async ({ br
     await page.addInitScript((currentLocale) => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       const NativeDate = Date;
       class InServiceDate extends NativeDate {
         constructor(...args) {
@@ -629,7 +629,7 @@ test("keeps the RTL desktop header in its Persian visual order", async ({ page }
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route");
   await expect(page.locator(".route-planner-card")).toBeVisible({ timeout: 8_000 });
@@ -675,7 +675,7 @@ test("does not calculate a shared route before the commuter presses Show route",
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route?city=tehran&from=Tehranpars&to=Meydan-e%20Azadi");
   await expect(page.locator(".journey-card")).toHaveCount(0);
@@ -697,7 +697,7 @@ test("renders the More page in English without Persian settings copy", async ({ 
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#more");
   await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible({ timeout: 8_000 });
@@ -728,7 +728,7 @@ test("renders localized More settings with the correct Arabic and Turkish docume
   await arabicPage.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "ar");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await arabicPage.goto("/#more");
   await expect(arabicPage.locator("html")).toHaveAttribute("lang", "ar");
@@ -742,7 +742,7 @@ test("renders localized More settings with the correct Arabic and Turkish docume
   await turkishPage.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "tr");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await turkishPage.goto("/#more");
   await expect(turkishPage.locator("html")).toHaveAttribute("lang", "tr-TR");
@@ -788,7 +788,7 @@ test("does not leak Persian interface text across primary screens, sheets, and m
     await page.addInitScript((currentLocale) => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, locale);
 
     await page.goto("/#route?city=tehran&from=Tehranpars&to=Meydan-e%20Azadi");
@@ -822,31 +822,16 @@ test("does not leak Persian interface text across primary screens, sheets, and m
   }
 });
 
-test("shows approved 3.0.0 release notes in every locale", async ({ browser }) => {
+test("shows approved 3.1.0 release notes in every locale", async ({ browser }) => {
   const titles = {
-    ar: "تحديثات الإصدار 3.0.0",
-    en: "What’s new in version 3.0.0",
-    tr: "3.0.0 sürümündeki yenilikler",
+    ar: "تحديثات الإصدار 3.1.0",
+    en: "What’s new in version 3.1.0",
+    tr: "3.1.0 sürümündeki yenilikler",
   };
   const notes = {
-    ar: [
-      "تحسين الجوانب الأساسية وإصلاح مشكلاتها",
-      "تطبيق تحسينات وإصلاحات تقنية وتحسين الأداء",
-      "الأخذ باقتراحات المستخدمين وملاحظاتهم!",
-      "إضافة مزيد من الأخطاء لإصلاحها!",
-    ],
-    en: [
-      "Improved and fixed core issues",
-      "Applied technical and performance improvements",
-      "Addressed user suggestions and feedback!",
-      "Added more bugs to fix!",
-    ],
-    tr: [
-      "Temel sorunlar giderildi ve iyileştirmeler yapıldı",
-      "Teknik ve performans iyileştirmeleri uygulandı",
-      "Kullanıcı önerileri ve geri bildirimleri değerlendirildi!",
-      "Düzeltilecek daha fazla hata eklendi!",
-    ],
+    ar: ["إضافة بيانات الحافلات العادية والسريعة في طهران", "تحسين اختيار المحطات وعرض المسارات وتبديل الخطوط", "تحسين تحميل التطبيق والعمل دون اتصال", "تعزيز إعدادات الأمان وتحديث وثائق المشروع"],
+    en: ["Added Tehran regular bus and BRT data", "Improved station selection, routes and transfers", "Improved application loading and offline use", "Strengthened security settings and expanded project documentation"],
+    tr: ["Tahran otobüs ve BRT verileri eklendi", "İstasyon seçimi, rotalar ve aktarmalar iyileştirildi", "Uygulama yükleme ve çevrimdışı kullanım iyileştirildi", "Güvenlik ayarları ve proje belgeleri geliştirildi"],
   };
   for (const locale of ["en", "ar", "tr"]) {
     const context = await browser.newContext({ serviceWorkers: "block" });
@@ -869,7 +854,7 @@ test("renders the empty route planner in English without Persian interface copy"
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route");
   await expect(page.locator(".route-planner-card")).toBeVisible({ timeout: 8_000 });
@@ -890,7 +875,7 @@ test("renders station-detail interface chrome in English while preserving source
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#station/Tehranpars");
   await expect(page.locator(".station-detail-layout")).toBeVisible({ timeout: 8_000 });
@@ -920,7 +905,7 @@ test("starts a route alert from a user gesture with haptic and visual feedback",
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
     localStorage.removeItem("istgahyab-haptics-enabled-v1");
     const NativeDate = Date;
     class InServiceDate extends NativeDate {
@@ -968,7 +953,7 @@ test("shows a compact header route summary only while the journey is in view", a
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#route?city=tehran&from=Tehranpars&to=Meydan-e%20Azadi");
@@ -1001,7 +986,7 @@ test("hides the boarding alert outside metro hours and keeps the quick panel map
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
     const NativeDate = Date;
     class BeforeServiceDate extends NativeDate {
       constructor(...args) {
@@ -1031,7 +1016,7 @@ test("lets the commuter choose between the fastest route and fewest transfers", 
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#route");
   await page.locator(".route-picker-primary").first().click();
@@ -1052,7 +1037,7 @@ test("stores the route preference in More and applies it to long transfer choice
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#more");
   await page.getByRole("button", { name: "کمترین تعویض" }).click();
@@ -1093,7 +1078,7 @@ test("localizes route choices and copyright for every non-default locale", async
     await page.addInitScript((currentLocale) => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", currentLocale);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     }, locale);
     await page.goto("/#route");
     await page.locator(".route-picker-primary").first().click();
@@ -1216,7 +1201,7 @@ test.describe("desktop transit journeys", () => {
     await page.addInitScript(() => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       Object.defineProperty(navigator, "clipboard", {
         configurable: true,
         value: { writeText: (value) => { window.__copiedRouteUrl = value; return Promise.resolve(); } },
@@ -1247,7 +1232,7 @@ test.describe("desktop transit journeys", () => {
     await page.addInitScript(() => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     });
     await page.goto("/#route");
     await expect(page.locator("#releaseNotesModal")).toBeHidden({ timeout: 8_000 });
@@ -1257,7 +1242,7 @@ test.describe("desktop transit journeys", () => {
     await busPage.addInitScript(() => {
       localStorage.setItem("istgahyab-city", "tehran_bus");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
     });
     await busPage.goto("/#route");
     await expect(busPage.getByRole("button", { name: "هوشمند" })).toHaveCount(0);
@@ -1339,7 +1324,7 @@ test.describe("desktop transit journeys", () => {
 test("keeps theme selection available during city onboarding and gives the sheet a usable dismissal area", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/");
   await expect(page.locator(".city-picker")).toBeVisible();
@@ -1409,7 +1394,7 @@ test("offers saved-station management from the origin and destination sheets", a
     await page.addInitScript(() => {
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "fa");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
     });
     await page.goto("/#more");
@@ -1459,7 +1444,7 @@ test("continues safely with malformed persisted data and sanitizes station-searc
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
     localStorage.setItem("istgahyab-route-history-tehran", "{not-json");
     localStorage.setItem("istgahyab-favorite-stations-tehran", "{\"not\":\"an-array\"}");
   });

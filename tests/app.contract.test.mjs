@@ -204,7 +204,7 @@ test("smart routing prioritizes viable mixed transit without a duplicate area di
 });
 
 test("route sharing, release notes, and offline cache have a versioned first-party implementation", () => {
-  assert.equal(/APP_VERSION: "3\.0\.0"/.test(runtime), true);
+  assert.equal(/APP_VERSION: "3\.1\.0"/.test(runtime), true);
   assert.equal(/RELEASE_NOTES_READY: true/.test(runtime), true);
   assert.equal(/function getShareRouteUrl\(\)/.test(app), true);
   assert.equal(/city/.test(app) && /from/.test(app) && /to/.test(app), true);
@@ -212,7 +212,7 @@ test("route sharing, release notes, and offline cache have a versioned first-par
   assert.equal(/function isInstalledApp\(\)/.test(app), true);
   assert.equal(/data-action="dismiss-release-notes"/.test(html), true);
   assert.equal(runtime.includes('SUPPORT_URL: "https://github.com/amirrezashf/istgahyab/issues/new"'), true);
-  assert.equal(/نسخه ۳\.۰\.۰/.test(html), true);
+  assert.equal(/نسخه ۳\.۱\.۰/.test(html), true);
   assert.equal(/const CACHE_NAME = "istgahyab-v\d+-[0-9a-f]{12}";/.test(serviceWorker), true);
   assert.equal(/updateViaCache:\s*"none"/.test(app), true);
   assert.equal(/controllerchange/.test(app), false);
@@ -324,17 +324,17 @@ test("keeps iOS Safari installation and update guidance separate from the Androi
   assert.equal(/const CACHE_NAME = "istgahyab-v\d+-[0-9a-f]{12}";/.test(serviceWorker), true);
 });
 
-test("the approved 3.0.0 release notes are present and localized", () => {
+test("the 3.1.0 release notes are present and localized", () => {
   const notes = [
-    "بهبود و اصلاح و رفع مشکلات بنیادی",
-    "اعمال و اصلاح فنی و عملکردی پروژه",
-    "اعمال پیشنهادات و انتقادات کاربران!",
-    "افزودن باگ های بیشتر برای رفع کردن!",
+    "افزودن اطلاعات اتوبوس عادی و BRT تهران",
+    "بهبود انتخاب ایستگاه و نمایش مسیر و تعویض خط",
+    "بهبود بارگذاری برنامه و استفاده آفلاین",
+    "تقویت تنظیمات امنیتی و تکمیل راهنماهای پروژه",
   ];
   notes.forEach((note) => assert.equal(html.includes(`<li>${note}</li>`), true));
-  assert.equal(i18nSource.includes('"رفع مشکلات جزئی جستجو و مسیریابی": "Fixed minor search and route-planning issues"'), true);
-  assert.equal(i18nSource.includes('"رفع مشکلات جزئی جستجو و مسیریابی": "إصلاح مشكلات طفيفة في البحث والتخطيط للمسارات"'), true);
-  assert.equal(i18nSource.includes('"رفع مشکلات جزئی جستجو و مسیریابی": "Arama ve rota planlamadaki küçük sorunlar giderildi"'), true);
+  for (const title of ["What’s new in version 3.1.0", "تحديثات الإصدار 3.1.0", "3.1.0 sürümündeki yenilikler"]) {
+    assert.equal(i18nSource.includes(title), true);
+  }
 });
 
 test("mobile navigation includes map access and external map references have explicit actions", () => {
@@ -590,7 +590,7 @@ test("journey alerts, local saved stations, and the footer version use the curre
   assert.equal(/route-history-meta/.test(app), false);
   assert.equal(/FAVORITE_STATIONS_STORAGE_KEY/.test(app), true);
   assert.equal(/HOME_STATION_STORAGE_KEY/.test(app), true);
-  assert.equal(/نسخه ۳\.۰\.۰/.test(html), true);
+  assert.equal(/نسخه ۳\.۱\.۰/.test(html), true);
   assert.equal(/footer-station-directory/.test(html), false);
   assert.equal(/waitEstimate\?\.afterHours/.test(appRouteRendererSource), true);
   assert.equal(/station-quick-actions">\s*<button[^>]*data-action="set-from-station"/s.test(app), false);

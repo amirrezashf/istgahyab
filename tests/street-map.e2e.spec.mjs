@@ -4,7 +4,7 @@ test("embeds the station map with a usable origin and exposes alternative map li
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.route("https://www.openstreetmap.org/**", (route) => route.fulfill({
     contentType: "text/html",

@@ -9,7 +9,7 @@ async function openHome(page, city = "tehran") {
   await page.addInitScript(({ cityId }) => {
     localStorage.setItem("istgahyab-city", cityId);
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   }, { cityId: city });
   await page.goto("/#home");
   await expect(page.locator(".home-hero")).toBeVisible();
@@ -254,7 +254,7 @@ test("localizes transfer guidance without duplicating line facts", async ({ page
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "en");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto("/#station/Shahid%20Beheshti");
   await expect(page.locator(".detail-kicker")).toContainText("Interchange");
@@ -279,7 +279,7 @@ for (const scenario of [
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", locale);
       localStorage.setItem("istgahyab-theme", theme);
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       localStorage.setItem("istgahyab-home-station:city:tehran", "Tajrish");
     }, scenario);
     await page.goto("/#home");

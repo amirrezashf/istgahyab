@@ -23,7 +23,7 @@ test("renders every Tehran metro line in station directory and line explorer whe
   await page.addInitScript(() => {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
 
   await page.goto(`${appFileUrl}#stations`, { waitUntil: "load" });
@@ -39,7 +39,7 @@ test("switches cities immediately on a file URL with the same route hash and kee
   await page.addInitScript(() => {
     if (!localStorage.getItem("istgahyab-city")) localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", "fa");
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
   });
   await page.goto(`${appFileUrl}#route`);
   await expect(page.locator("#activeCityLabel")).toContainText("تهران و کرج");

@@ -34,7 +34,7 @@ async function openStableRoute(page, { locale, theme }) {
     localStorage.setItem("istgahyab-city", "tehran");
     localStorage.setItem("istgahyab-locale-v1", preferredLocale);
     localStorage.setItem("istgahyab-theme", preferredTheme);
-    localStorage.setItem("istgahyab-seen-release", "3.0.0");
+    localStorage.setItem("istgahyab-seen-release", "3.1.0");
 
     // Keep time-dependent route labels deterministic for screenshot comparisons.
     const RealDate = Date;
@@ -97,7 +97,7 @@ for (const scenario of [VISUAL_CASES[0], VISUAL_CASES[3]]) {
         localStorage.setItem("istgahyab-city", "tehran");
         localStorage.setItem("istgahyab-locale-v1", locale);
         localStorage.setItem("istgahyab-theme", theme);
-        localStorage.setItem("istgahyab-seen-release", "3.0.0");
+        localStorage.setItem("istgahyab-seen-release", "3.1.0");
         localStorage.setItem("istgahyab-home-station-tehran", "Tehranpars");
         localStorage.setItem("istgahyab-favorite-stations-tehran", JSON.stringify(["Tajrish"]));
       }, { locale: scenario.locale, theme: scenario.theme });
@@ -128,7 +128,7 @@ test("shows why a saved origin is unavailable as a mobile destination", async ({
       localStorage.setItem("istgahyab-city", "tehran");
       localStorage.setItem("istgahyab-locale-v1", "tr");
       localStorage.setItem("istgahyab-theme", "dark");
-      localStorage.setItem("istgahyab-seen-release", "3.0.0");
+      localStorage.setItem("istgahyab-seen-release", "3.1.0");
       localStorage.setItem("istgahyab-home-station-tehran", "Tehranpars");
     });
     await page.goto("/#route");
